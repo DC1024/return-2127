@@ -1,0 +1,762 @@
+import {
+  levels,
+  places,
+  routes,
+  getSkills,
+  skills,
+  price,
+  learned,
+  has,
+  dream,
+  port,
+  debt,
+  debtNames,
+  people,
+  reachable,
+} from './model.ts'
+import type { State, Portrait, Scene, Action, Difficulty } from './model.ts'
+import {
+  step,
+  options,
+  code,
+  replay,
+  fresh,
+  preview,
+  boarded,
+  depart,
+  firstLeg,
+  ending,
+  awaitingDeparture,
+  legAction,
+} from './rules.ts'
+import { book } from './text.ts'
+import { card as eventCard } from './events.ts'
+import { read, save, balance, purchase, migrate, canImport, importOnce } from './save.ts'
+import { panorama, portrait } from './art.ts'
+import { chime, unlock } from './audio.ts'
+
+const $ = (id: string) => document.getElementById(id)!
+const panel = $('panel') as HTMLDialogElement
+const data = read()
+let s = data.game,
+  frame = 0,
+  timer = 0,
+  stored = true
+const father = '「七号泊位靠墙那盏灯又坏了。你回来，走亮着的那边。」'
+const svg = (path: string) => '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="' + path + '"/></svg>'
+const nextIcon = svg('M7 4l6 6-6 6')
+const num = (n: number) => String(n).padStart(2, '0')
+const btn = (id: string, text: string, primary = false) =>
+  '<button id="' + id + '" class="' + (primary ? 'primary' : 'secondary') + '">' + text + '</button>'
+const set = (id: string, html: string) => {
+  $(id).innerHTML = html
+}
+function persist() {
+  data.game = s
+  stored = save(data)
+}
+function sound() {
+  const label = data.mute ? '开启声音' : '静音'
+  $('sound').title = label
+  $('sound').setAttribute('aria-label', label)
+  set(
+    'sound',
+    svg('M2 7h4l5-4v14l-5-4H2Z ' + (data.mute ? 'M14 8l5 5m0-5-5 5' : 'M13.5 7q3 3 0 6m2-9q6 6 0 12')),
+  )
+}
+const message = (g: State) =>
+  g.end === 'earth' ? '抵达地球' : g.end === 'lost' ? '航程中断' : places[g.station]
+function theme() {
+  const mode = data.day ? '夜间' : '日间'
+  document.documentElement.dataset.theme = data.day ? 'day' : 'night'
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', data.day ? '#f4eddf' : '#171B29')
+  $('theme').title = '切换到' + mode + '模式'
+  $('theme').setAttribute('aria-label', $('theme').title)
+  const icon = data.day
+    ? 'M16.8 12.5A7.4 7.4 0 0 1 7.5 3.2 7.4 7.4 0 1 0 16.8 12.5Z'
+    : 'M14 10a4 4 0 1 1-8 0 4 4 0 1 1 8 0M10 1v3m0 12v3M1 10h3m12 0h3M3.5 3.5l2 2m9 9 2 2m0-13-2 2m-9 9-2 2'
+  set('theme', svg(icon) + '<span>' + mode + '</span>')
+}
+function renderAction(a: Action, i: number) {
+  const delta = preview(s, a)
+  const item = (label: string, n: number) =>
+    n
+      ? '<em class="' +
+        (n > 0 ? 'gain' : 'cost') +
+        '">' +
+        label +
+        ' ' +
+        (n > 0 ? '+' : '−') +
+        Math.abs(n) +
+        '</em>'
+      : ''
+  const badges = delta
+    ? item('燃料', delta.fuel) + item('信用点', delta.credits) + item('航迹', delta.traces)
+    : '<em class="cost">资源不足</em>'
+  const control = i === -1 ? 'id="depart"' : 'data-key="' + 'ABCD'[i] + '"'
+  const key = i === -1 ? '↗' : 'ABCD'[i]
+  return (
+    '<button class="choice' +
+    (i === 3 ? ' special' : '') +
+    '" ' +
+    control +
+    (delta ? '' : ' disabled') +
+    '><b>' +
+    key +
+    '</b><span class="action-text">' +
+    a.text +
+    '</span>' +
+    (badges ? '<small class="changes">' + badges + '</small>' : '') +
+    nextIcon +
+    '</button>'
+  )
+}
+const canChooseLevel = () => !s.history.length && !data.fixed
+function difficultyPanel() {
+  const open = canChooseLevel()
+  $('difficulty').hidden = !open
+  $('level').hidden = open
+  $('level').textContent = levels[s.difficulty].name
+  if (!open) {
+    set('difficulty', '')
+    return
+  }
+  set(
+    'difficulty',
+    '<div class="difficulty-title"><b>航程难度</b><span>首次选择后锁定</span></div><div class="modes" role="group" aria-label="航程难度">' +
+      levels
+        .map(
+          (level, i) =>
+            '<button data-mode="' +
+            i +
+            '" aria-pressed="' +
+            (s.difficulty === i) +
+            '"><strong>' +
+            level.name +
+            '</strong><span>燃料 ' +
+            level.fuel +
+            ' · 信用点 ' +
+            level.credits +
+            '</span></button>',
+        )
+        .join('') +
+      '</div>',
+  )
+}
+function hud() {
+  difficultyPanel()
+  theme()
+  sound()
+  set('skills', svg('M10 2l2 5 6 1-4 4 1 6-5-3-5 3 1-6-4-4 6-1Z') + '专长 · ' + balance(data))
+  $('fuel').classList.toggle('low', s.fuel < 2)
+  set(
+    'fuel',
+    svg('M3 17h10M5 17V3h8v14M6 8h6m1 3h2v3q3 3 3-1V7l-3-3') +
+      '燃料<b>' +
+      s.fuel +
+      '</b><div class="tank">' +
+      Array.from({ length: 8 }, (_, i) => '<i class="' + (i < s.fuel ? 'on' : '') + '"></i>').join('') +
+      '</div>',
+  )
+  set('money', svg('M6 2h8l4 4v8l-4 4H6l-4-4V6Zm7 5H8v6h5') + '信用点<b>' + s.credits + '</b>')
+  $('fuel').setAttribute('aria-label', '燃料 ' + s.fuel)
+  $('money').setAttribute('aria-label', '信用点 ' + s.credits)
+  $('location').textContent = places[s.station] + (s.route && !s.end ? '  /  ' + routes[s.route] : '')
+  set(
+    'stations',
+    places
+      .map((_, i) => '<i class="' + (i < s.station ? 'on' : i === s.station ? 'here' : '') + '"></i>')
+      .join('<span></span>'),
+  )
+  $('stations').setAttribute('aria-label', '第 ' + s.station + ' 站')
+  $('status').textContent =
+    '第 ' +
+    num(s.station) +
+    ' 站　·　' +
+    num(s.history.length) +
+    ' 回合　·　' +
+    (stored ? '已自动保存' : '仅本页保存')
+}
+const intro = [
+  {
+    title: '最后一班岗',
+    who: '2127 年 · 殖民地航港',
+    face: 'self' as Portrait,
+    body: '冲击波撞碎了候船厅的玻璃。我把最后一批人送过廊桥，转身去拉闸。\n脚下的桥断了。有人一把拽住我的外套，把我拖进了栈桥尽头的撤离舱。舱门外，还能听见系缆绷紧的声音。',
+  },
+  {
+    title: '未听留言',
+    who: '私人频道 · 父亲',
+    face: 'radio' as Portrait,
+    body: father + '\n录音里，锅盖轻轻响了一下。我把这一段倒回去，又听了一遍。',
+  },
+]
+function scene(
+  mode: Scene,
+  face: Portrait,
+  title: string,
+  who: string,
+  body: string,
+  controls: string,
+  recap = '',
+) {
+  const art = $('art') as HTMLCanvasElement
+  art.setAttribute(
+    'aria-label',
+    {
+      port: '夕照下的殖民地航港，一艘船正在离港',
+      dock: '外环货港与栈桥',
+      night: '星空下的航道和浮标',
+      dark: '熄火的泊位',
+      earth: '地球的蓝色弧光',
+    }[mode],
+  )
+  panorama(art, mode)
+  const content = $('content')
+  content.classList.toggle('intro', data.intro)
+  content.innerHTML =
+    (recap
+      ? '<div class="recap">' + svg('M3 4v8h13m-5-5 5 5-5 5') + '<span>' + recap + '</span></div>'
+      : '') +
+    '<div class="head"><canvas id="face" width="32" height="32" aria-hidden="true"></canvas><div><div class="label">' +
+    who +
+    '</div><h1>' +
+    title +
+    '</h1></div></div><p id="story">' +
+    body +
+    '</p>' +
+    controls
+  portrait($('face') as HTMLCanvasElement, face)
+}
+let dreamFrame = -1
+function show() {
+  window.clearTimeout(timer)
+  persist()
+  hud()
+  $('content').dataset.event = data.intro
+    ? 'intro'
+    : dreamFrame >= 0
+      ? 'EGG-01'
+      : awaitingDeparture(s)
+        ? 'leg'
+        : s.id
+  if (data.intro) {
+    const f = intro[frame]
+    scene(
+      'port',
+      f.face,
+      f.title,
+      f.who,
+      f.body,
+      '<div class="progress"><div></div></div><div class="actions">' +
+        btn('skip', '跳过开场') +
+        btn('training', '专长 · ' + balance(data)) +
+        btn('advance', frame ? '进入航程' : '下一幕', true) +
+        '</div>',
+    )
+    timer = window.setTimeout(advance, 7000)
+    return
+  }
+  const prev = s.recap
+  if (dreamFrame >= 0) {
+    const scenes = [
+      '我睡着了。引擎声变成一串齐整的字节。舱壁像一行行能擦掉的代码，剥落下来。连我上过班的航港，也是机器搭出来的吗？',
+      '我抓住一道裂缝，拉开舱门。冷风扑面而来。我深吸一口气，终于站到了外面。',
+      '我睁开眼。夜灯还亮着，头顶是上铺的床板。父亲的录音停在睡前按下暂停的地方。',
+    ]
+    scene(
+      'night',
+      'self',
+      book['EGG-01'].title,
+      '休息舱 · 夜班之后',
+      scenes[dreamFrame],
+      '<div class="actions dream-skip">' + btn('wake', '跳过梦境') + '</div>',
+    )
+    timer = window.setTimeout(() => {
+      dreamFrame = dreamFrame === 2 ? -1 : dreamFrame + 1
+      show()
+    }, 5000)
+    return
+  }
+  if (s.pendingLeg) {
+    scene(
+      port(s) ? 'dock' : 'night',
+      'self',
+      port(s) ? '等待离港' : '准备启程',
+      places[s.station],
+      prev,
+      '<div id="choices">' + renderAction(legAction(s), -1) + '</div>',
+    )
+    return
+  }
+  if (boarded(s)) {
+    scene(
+      'port',
+      'self',
+      '已登船，尚未离港',
+      '殖民地航港 · 等待放行',
+      prev + '\n舱门合拢，系缆还没松。等航港放行，我们就往环带中转站去。',
+      '<div id="choices">' + renderAction(firstLeg, -1) + '</div>',
+    )
+    return
+  }
+  if (s.end) {
+    const win = s.end === 'earth'
+    const title = book[s.id].title
+    const body = ending(s)
+    const note = '本局航迹 +' + (s.traces - s.start) + '　·　可用航迹 ' + balance(data)
+    scene(
+      win ? 'earth' : 'dark',
+      win ? 'radio' : 'self',
+      title,
+      win ? '地球 · 外星录音片' : places[s.station] + ' · 航程中断',
+      body,
+      '<div class="recap">' +
+        note +
+        '</div><div class="actions">' +
+        btn('training', '学习专长') +
+        btn('review', '回看航程') +
+        btn('new', '下一次航行', true) +
+        '</div>',
+      prev,
+    )
+  } else {
+    const card = eventCard(s)
+    const choices = options(s).map(renderAction).join('')
+    scene(
+      card.scene,
+      card.face,
+      card.title,
+      card.who,
+      card.body,
+      '<div id="choices">' + choices + '</div>',
+      prev,
+    )
+  }
+}
+function advance() {
+  if (frame === 0) frame++
+  else data.intro = false
+  show()
+}
+function choose(key: string) {
+  if (
+    dreamFrame >= 0 ||
+    data.intro ||
+    s.end ||
+    panel.open ||
+    !options(s)['ABCD'.indexOf(key)] ||
+    !preview(s, options(s)['ABCD'.indexOf(key)])
+  )
+    return
+  s = step(s, key)
+  if (s.end) {
+    data.last = code(s)
+  }
+  chime(
+    s.end === 'earth'
+      ? 'home'
+      : s.end === 'lost'
+        ? 'lost'
+        : s.fuel === 0
+          ? 'low'
+          : s.id === 'MAIN-02'
+            ? 'signal'
+            : 'tap',
+    data.mute,
+  )
+  show()
+  window.scrollTo(0, 0)
+}
+function modal(title: string, body: string) {
+  window.clearTimeout(timer)
+  set(
+    'inner',
+    '<div class="top"><h2>' + title + '</h2><button id="close" aria-label="关闭">×</button></div>' + body,
+  )
+  if (!panel.open) panel.showModal()
+  panel.scrollTop = 0
+  if (data.intro) document.querySelector<HTMLElement>('.progress div')!.style.animationPlayState = 'paused'
+}
+panel.onclose = () => {
+  if (data.intro || dreamFrame >= 0) show()
+}
+function log(g: State, review = false) {
+  const known = g.people
+    .filter((p) => reachable(g, p))
+    .map((p) => people[p])
+    .join('、')
+  const gear = [
+    has(g, 'paper') ? '纸质交接记录' : '',
+    has(g, 'box') ? '预付箱坐标' : has(g, 'pin') ? '提货口令' : has(g, 'paid') ? '补给已核销' : '',
+    has(g, 'ledger') ? '领班的旧账簿' : '',
+    has(g, 'letterHome') ? '幸存者联名信' : '',
+    has(g, 'sketch') ? '星图草稿' : '',
+    ...debt(g).map((k) => debtNames[k]),
+    has(g, 'old') ? '旧名册上的七号泊位，坐标被划去' : '',
+    has(g, 'gift') ? '外星录音片' : '',
+  ].filter(Boolean)
+  const rows = g.history
+    .map(
+      (h, i) =>
+        '<div class="entry"><b>' +
+        num(i + 1) +
+        '　' +
+        h.title +
+        '</b><p>' +
+        h.key +
+        '　' +
+        h.action +
+        '<br>' +
+        h.result +
+        '</p><div class="row">' +
+        places[h.station] +
+        (h.arrival ? ' → ' + places[h.arrival] : '') +
+        ' · ' +
+        (h.station === 9 ? '返航舱' : h.route ? routes[h.route] : '') +
+        '<span>燃料 ' +
+        h.fuel +
+        '　信用点 ' +
+        h.credits +
+        '</span></div></div>',
+    )
+    .join('')
+  modal(
+    review ? '航程复盘' : '航行日志',
+    '<div class="row"><b>' +
+      message(g) +
+      '</b>' +
+      levels[g.difficulty].name +
+      '　·　种子 ' +
+      g.seed +
+      '　·　' +
+      g.history.length +
+      ' 回合</div><p>撤离年份　2127 年</p><h3>父亲的留言</h3><p>' +
+      father +
+      '</p>' +
+      (known ? '<p>短波联系人　' + known + '</p>' : '') +
+      (gear.length ? '<p>随身记录　' + gear.join('、') + '</p>' : '') +
+      '<p>本局专长　' +
+      (getSkills(g.mask).join('、') || '暂无') +
+      '</p><h3>复盘码</h3><input id="code" aria-label="复盘码" readonly value="' +
+      code(g) +
+      '"><p>选中复制，可在航程设置里回放。登船不耗油，抵达下一站才扣一格航行燃料。选项显示本回合的资源净变化。</p>' +
+      (review ? '<p>本次回放不会改写存档或增加航迹。</p>' : '') +
+      rows +
+      (g.end ? '<h3>' + book[g.id].title + '</h3><p>' + ending(g).replaceAll('\n', '<br>') + '</p>' : '') +
+      '<div class="actions">' +
+      btn('back', '返回游戏', true) +
+      '</div>',
+  )
+}
+const uses = [
+  '在中转站核对停泊时刻，合法增设临时铺位。',
+  '用手边材料修补喷口，或替抛锚的穿梭艇修阀。',
+  '借引力井滑行，或在星图之外辨认静默捷径。',
+]
+const icons = [
+  'M4 4h12v14H4zM7 2v4m6-4v4M7 9h6m-6 4h4',
+  'M14 2a5 5 0 0 0-6 6L2 14l4 4 6-6a5 5 0 0 0 6-6l-4 3-3-3Z',
+  'M17 3 12 17 9 11 3 8Z M3 17l3-3',
+]
+function training(notice = '') {
+  const available = balance(data)
+  const ready = !s.history.length
+  const learnedList = getSkills(data.owned)
+  const timing = ready
+    ? '首次选择前学会的专长，本局就能用。'
+    : s.end
+      ? '从下一局起生效。'
+      : '本局专长已固定。现在学习，下局生效。'
+  const rows = skills
+    .map((skill, i) => {
+      const owned = learned(data.owned, i)
+      const disabled = owned || available < price
+      return (
+        '<section class="lesson' +
+        (owned ? ' known' : '') +
+        '">' +
+        svg(icons[i]) +
+        '<div class="lesson-title"><strong>' +
+        skill +
+        '</strong><span>' +
+        (owned ? '已学' : '未学') +
+        '</span></div><p>' +
+        uses[i] +
+        '</p>' +
+        '<button data-learn="' +
+        i +
+        '" class="secondary" ' +
+        (disabled ? 'disabled' : '') +
+        ' aria-label="' +
+        skill +
+        '，' +
+        (owned ? '已学' : disabled ? '余额不足' : '花费 ' + price + ' 航迹学习') +
+        '">' +
+        (owned ? '✓ 已学' : disabled ? '余额不足' : '学习 · ' + price + ' 航迹') +
+        '</button></section>'
+      )
+    })
+    .join('')
+  modal(
+    '航迹与专长',
+    '<div class="wallet"><span>可用航迹 <b id="balance">' +
+      available +
+      '</b></span><span>已学 ' +
+      learnedList.length +
+      ' / 3</span></div>' +
+      '<p>每项 ' +
+      price +
+      ' 点航迹，学会后永久保留。遇到适用的事件时，可多选一项 D。' +
+      timing +
+      '</p>' +
+      (notice ? '<div class="feedback" role="status">' + notice + '</div>' : '') +
+      rows +
+      (available < price && learnedList.length < skills.length
+        ? '<p>余额不足。抵达地球或航程中断后，可获得 1 点航迹。</p>'
+        : '') +
+      (data.migrated !== null
+        ? '<p>已迁移 v' + data.imported + '。原累计 ' + data.migrated + ' 点，已学专长按每项 1 点折算。</p>'
+        : '') +
+      (!stored
+        ? '<p id="err">当前只能在本页保留进度。请检查浏览器存储权限，或确认其他标签页没有改写存档。</p>'
+        : '') +
+      '<div class="actions">' +
+      btn('back', available && learnedList.length < 3 ? '先留着' : '返回航程', true) +
+      (canImport(data) ? btn('transfer', '迁移旧档') : '') +
+      '</div>',
+  )
+}
+function transfer() {
+  if (!canImport(data)) return
+  modal(
+    '迁移旧版成长',
+    '<p>打开 v0.1.1 至 v0.1.4 当前航程的「航行日志」，复制复盘码并粘贴到这里。请使用最新一局的记录。</p>' +
+      '<p>只在新版第一次选择前迁移，只迁移航迹和专长，从 2127 年重新出发。旧版复盘码只记录开局专长，之后购买的专长可用折回的余额重新学习。</p>' +
+      '<input id="legacy" aria-label="旧版复盘码" placeholder="0.1.3/…"><div id="estimate"></div>' +
+      '<div class="actions">' +
+      btn('inspect', '核对旧档', true) +
+      btn('back', '取消') +
+      '</div>',
+  )
+}
+let transferCode = ''
+function inspectLegacy() {
+  transferCode = ($('legacy') as HTMLInputElement).value.trim()
+  try {
+    const old = migrate(transferCode)
+    const learnedNames = getSkills(old.owned)
+    modal(
+      '核对旧档',
+      '<p>旧档版本 v' +
+        old.imported +
+        '</p>' +
+        '<p>旧累计 ' +
+        old.game.traces +
+        ' 点，保留 ' +
+        learnedNames.length +
+        ' 项专长，剩余可用航迹 ' +
+        balance(old) +
+        ' 点。</p>' +
+        '<p>已学专长　' +
+        (learnedNames.join('、') || '无') +
+        '</p>' +
+        '<p>只保留成长，从新版开场重新出发。只能迁移一次。</p><div class="actions">' +
+        btn('import', '确认迁移', true) +
+        btn('back', '取消') +
+        '</div>',
+    )
+  } catch {
+    set('estimate', '<p id="err" role="alert">无法核对。请复制 v0.1.1 至 v0.1.4 当前航程完整的复盘码。</p>')
+  }
+}
+
+function settings() {
+  modal(
+    '航程设置',
+    '<p>版本 ' +
+      '0.2.1' +
+      '　·　种子 ' +
+      s.seed +
+      '　·　' +
+      levels[s.difficulty].name +
+      '　·　可用航迹 ' +
+      balance(data) +
+      '</p><p>新局首次选择前可切换难度。轻松、标准、艰难的起始资源和普通差事报酬依次减少。购油、预付补给与救援按原量交付。</p><p>每次抵达或中断后获得 1 点航迹。每项专长花费 1 点，可自由选择学习顺序。</p><div class="actions">' +
+      btn('manage', '航迹与专长') +
+      (canImport(data) ? btn('transfer', '迁移旧档') : '') +
+      '</div>' +
+      '<p>点击行动或按 A / B / C / D。燃料见底时，下一次行动是最后的补给机会。信用点用完仍可航行。</p>' +
+      '<h3>回放记录</h3><p>复盘不发放航迹。卡池已更新，旧码须在原版回放。旧档可在首次选择前单独迁移。</p><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2.0 复盘码"><div class="actions">' +
+      btn('watch', '读取复盘码') +
+      (data.last ? btn('last', '上局记录') : '') +
+      '</div><h3>重新出发</h3><p>重开将替换当前进度，已获得的航迹与专长保留。</p><input id="seed" aria-label="航程种子" inputmode="numeric" maxlength="10" value="' +
+      s.seed +
+      '"><div class="actions">' +
+      btn('restart', '按此种子重开') +
+      btn('random', '随机种子重开') +
+      '</div><p id="err" role="alert"></p>',
+  )
+}
+const random = () => crypto.getRandomValues(new Uint32Array(1))[0]
+function start(seed: number) {
+  frame = 0
+  dreamFrame = -1
+  data.fixed = false
+  s = fresh(seed, s.traces, data.owned)
+  data.intro = true
+  if (panel.open) panel.close()
+  show()
+  window.scrollTo(0, 0)
+}
+function confirmStart(seed: number) {
+  modal(
+    '重新出发',
+    '<p>用种子 ' +
+      seed +
+      ' 从撤离舱重新开始？当前航程将被替换。</p><div class="actions">' +
+      btn('back', '取消') +
+      btn('confirm', '确认重开', true) +
+      '</div>',
+  )
+  $('confirm').onclick = () => start(seed)
+}
+// A single double-click may land on two different DOM buttons after repaint.
+// Use the browser's click count, not a timer that would swallow distinct actions.
+let committedClick = false
+document.addEventListener('click', (e) => {
+  const t = e.target as HTMLElement
+  if (t instanceof HTMLInputElement && t.readOnly) t.select()
+  const button = t.closest('button')
+  if (!button) {
+    if (e.isTrusted && !data.mute) unlock()
+    return
+  }
+  if (e.detail > 1 && committedClick) return
+  committedClick =
+    !!button.dataset.key ||
+    !!button.dataset.learn ||
+    ['skip', 'advance', 'depart', 'new', 'confirm', 'import'].includes(button.id)
+  if (e.isTrusted && (button.id === 'sound' ? data.mute : !data.mute)) unlock()
+  if (button.dataset.key) {
+    choose(button.dataset.key)
+    return
+  }
+  if (button.id === 'sound') {
+    data.mute = !data.mute
+    persist()
+    sound()
+  }
+  chime(button.id === 'advance' ? 'tape' : 'tap', data.mute)
+  if (button.dataset.mode !== undefined) {
+    const mode = Number(button.dataset.mode) as Difficulty
+    if (canChooseLevel() && !panel.open && levels[mode]) {
+      s = fresh(s.seed, s.start, s.mask, mode)
+      persist()
+      hud()
+      document.querySelector<HTMLButtonElement>('[data-mode="' + mode + '"]')?.focus({ preventScroll: true })
+    }
+    return
+  }
+  if (button.dataset.learn !== undefined) {
+    const index = Number(button.dataset.learn)
+    if (purchase(data, index)) {
+      s = data.game
+      if (s.end) show()
+      else {
+        persist()
+        hud()
+      }
+      training('已学会「' + skills[index] + '」，花费 ' + price + ' 点航迹。')
+    }
+    return
+  }
+  switch (button.id) {
+    case 'skills':
+    case 'training':
+    case 'manage':
+      training()
+      break
+    case 'transfer':
+      transfer()
+      break
+    case 'inspect':
+      inspectLegacy()
+      break
+    case 'import':
+      if (canImport(data)) {
+        importOnce(data, transferCode)
+        transferCode = ''
+        s = data.game
+        show()
+        training('成长已迁入，新版将从头启程。原文件与存档保持不变。')
+      }
+      break
+    case 'theme':
+      data.day = !data.day
+      persist()
+      hud()
+      break
+    case 'wake':
+      dreamFrame = -1
+      show()
+      break
+    case 'depart':
+      if (awaitingDeparture(s) && !panel.open) {
+        s = depart(s)
+        if (s.station === 4 && dream(s)) dreamFrame = 0
+        show()
+        window.scrollTo(0, 0)
+      }
+      break
+    case 'skip':
+      data.intro = false
+      show()
+      break
+    case 'advance':
+      advance()
+      break
+    case 'review':
+    case 'log':
+      log(s)
+      break
+    case 'settings':
+      settings()
+      break
+    case 'new':
+      start(random())
+      break
+    case 'close':
+    case 'back':
+      panel.close()
+      break
+    case 'last':
+    case 'watch':
+      try {
+        log(replay(button.id === 'last' ? data.last : ($('replay') as HTMLInputElement).value), true)
+      } catch {
+        $('err').textContent = ($('replay') as HTMLInputElement).value.trim().startsWith('0.1.0/')
+          ? '这是 v0.1.0 的复盘码，请在旧版中查看。'
+          : ($('replay') as HTMLInputElement).value.trim().startsWith('0.1.1/')
+            ? '这是 v0.1.1 的复盘码。请在原版回看，或在首次选择前使用「迁移旧档」。'
+            : '无法回放。请检查复盘码，旧版航程请用原版回看。'
+      }
+      break
+    case 'random':
+      confirmStart(random())
+      break
+    case 'restart': {
+      const input = ($('seed') as HTMLInputElement).value
+      if (!/^\d{1,10}$/.test(input) || +input > 4294967295) {
+        $('err').textContent = '请输入 0 至 4294967295 的整数。'
+        return
+      }
+      confirmStart(+input)
+    }
+  }
+})
+document.addEventListener('keydown', (e) => {
+  if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && /^[a-d]$/i.test(e.key) && !panel.open)
+    choose(e.key.toUpperCase())
+})
+show()

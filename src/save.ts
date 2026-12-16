@@ -1,0 +1,141 @@
+import { replay as decodeOld } from './legacy/rules.ts'
+import { code, fresh, replay } from './rules.ts'
+import { version, getSkills, skills, price, learned } from './model.ts'
+import type { State } from './model.ts'
+
+export type Save = {
+  game: State
+  intro: boolean
+  mute: boolean
+  day: boolean
+  last: string
+  owned: number
+  migrated: number | null
+  imported?: string
+  fixed?: boolean
+}
+const name = 'return2127.' + version
+const previous = 'return2126.0.1.1'
+const empty = (): Save => ({
+  game: fresh(2127001),
+  intro: true,
+  mute: false,
+  day: false,
+  last: '',
+  owned: 0,
+  migrated: null,
+})
+// Each skill is bought once. No separate mutable payout on render or restore.
+export const balance = (s: Save) => s.game.traces - price * getSkills(s.owned).length
+export function purchase(s: Save, index: number) {
+  if (
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= skills.length ||
+    learned(s.owned, index) ||
+    balance(s) < price
+  )
+    return false
+  s.owned |= 1 << index
+  // The first decision locks this run's skill mask, including the boarding checkpoint.
+  if (!s.game.history.length) s.game = { ...s.game, mask: s.owned }
+  return true
+}
+const oldMask = (n: number) => (n >= 1 ? 1 : 0) | (n >= 2 ? 2 : 0) | (n >= 4 ? 4 : 0)
+
+export function migrate(text: string, owned?: number): Save {
+  const fields = text.trim().split('/')
+  const imported = fields[0]
+  if (imported === '0.1.1' && fields.length === 4) {
+    fields.splice(3, 0, String(oldMask(+fields[2])), '1')
+    fields[0] = '0.1.4'
+  } else if (!['0.1.2', '0.1.3', '0.1.4'].includes(imported)) throw Error('旧版本不匹配')
+  const old = decodeOld(fields.join('/'))
+  const mask = owned ?? (imported === '0.1.1' ? oldMask(old.traces) : old.mask)
+  if (
+    !Number.isInteger(mask) ||
+    mask < 0 ||
+    mask > 7 ||
+    (mask & old.mask) !== old.mask ||
+    old.traces < getSkills(mask).length ||
+    old.traces > 9999999999
+  )
+    throw Error('旧档不一致')
+  return { ...empty(), imported, migrated: old.traces, owned: mask, game: fresh(2127001, old.traces, mask) }
+}
+export function canImport(s: Save) {
+  return s.migrated === null && s.game.traces === 0 && !s.owned && !s.game.history.length
+}
+export function importOnce(s: Save, text: string) {
+  if (!canImport(s)) throw Error('只能在新版首次选择前迁移一次')
+  const legacy = migrate(text)
+  Object.assign(s, legacy, { day: s.day, mute: s.mute })
+}
+
+function restore(raw: Record<string, unknown>): Save {
+  if (raw.version !== version || typeof raw.code !== 'string') throw Error()
+  const game = replay(raw.code)
+  const owned = raw.owned
+  if (
+    typeof owned !== 'number' ||
+    !Number.isInteger(owned) ||
+    owned < 0 ||
+    owned > 7 ||
+    (owned & game.mask) !== game.mask ||
+    getSkills(owned).length > game.traces
+  )
+    throw Error()
+  const imported = ['0.1.1', '0.1.2', '0.1.3', '0.1.4'].find((x) => x === raw.imported)
+  return {
+    game,
+    owned,
+    intro: !!raw.intro && !game.history.length,
+    mute: !!raw.mute,
+    day: !!raw.day,
+    imported,
+    migrated: imported && typeof raw.migrated === 'number' ? raw.migrated : null,
+    last: typeof raw.last === 'string' ? raw.last : '',
+  }
+}
+let lastWritten: string | null = null,
+  protect = false
+export function read(): Save {
+  try {
+    lastWritten = localStorage.getItem(name)
+    if (lastWritten !== null) return restore(JSON.parse(lastWritten))
+    for (const key of ['return2127.0.1.4', 'return2127.0.1.3', 'return2126.0.1.2', previous]) {
+      const value = localStorage.getItem(key)
+      if (!value) continue
+      const old = JSON.parse(value)
+      if (!key.endsWith(old.version) || !old.code.startsWith(old.version + '/')) throw Error()
+      const grant = migrate(old.code, old.owned)
+      if (old.version === '0.1.1' && grant.migrated !== old.traces) throw Error()
+      if (grant.migrated) return { ...grant, day: !!old.day, mute: !!old.mute }
+    }
+  } catch {
+    protect = lastWritten !== null
+  }
+  return empty()
+}
+export function save(s: Save) {
+  try {
+    if (protect || localStorage.getItem(name) !== lastWritten) return false
+    const text = JSON.stringify({
+      version,
+      code: code(s.game),
+      intro: s.intro,
+      mute: s.mute,
+      day: s.day,
+      last: s.last,
+      owned: s.owned,
+      migrated: s.migrated,
+      imported: s.imported,
+      fixed: s.fixed,
+    })
+    localStorage.setItem(name, text)
+    lastWritten = text
+    return true
+  } catch {
+    return false
+  }
+}
