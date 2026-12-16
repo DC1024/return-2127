@@ -32,7 +32,7 @@ async function load(c: AudioContext) {
   if (decoding) return
   decoding = true
   try {
-    const raw = atob(document.getElementById('signal-wav')!.textContent!)
+    const raw = atob(document.getElementById('music-wav')!.textContent!)
     const bytes = new Uint8Array(raw.length)
     for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
     const decoded = await c.decodeAudioData(bytes.buffer)
@@ -41,7 +41,7 @@ async function load(c: AudioContext) {
     music = decoded
     play(c) // A mute or pagehide during decode wins over the original click.
   } catch (error) {
-    console.warn('无法播放《故乡讯号》', error)
+    console.warn('无法播放《2127: Return Flight》', error)
   } finally {
     decoding = false
   }
