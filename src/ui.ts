@@ -91,7 +91,8 @@ function renderAction(a: Action, i: number) {
         '</em>'
       : ''
   const badges = delta
-    ? item('燃料', delta.fuel) + item('信用点', delta.credits) + item('航迹', delta.traces)
+    ? (delta.ending === 'FAIL-01' ? '<em class="cost">航程中断</em>' : '') +
+      item('燃料', delta.fuel) + item('信用点', delta.credits) + item('航迹', delta.traces)
     : '<em class="cost">资源不足</em>'
   const control = i === -1 ? 'id="depart"' : 'data-key="' + 'ABCD'[i] + '"'
   const key = i === -1 ? '↗' : 'ABCD'[i]
@@ -575,19 +576,19 @@ function settings() {
   modal(
     '航程设置',
     '<p>版本 ' +
-      '0.2.1' +
+      '0.2.2' +
       '　·　种子 ' +
       s.seed +
       '　·　' +
       levels[s.difficulty].name +
       '　·　可用航迹 ' +
       balance(data) +
-      '</p><p>新局首次选择前可切换难度。轻松、标准、艰难的起始资源和普通差事报酬依次减少。购油、预付补给与救援按原量交付。</p><p>每次抵达或中断后获得 1 点航迹。每项专长花费 1 点，可自由选择学习顺序。</p><div class="actions">' +
+      '</p><p>新局首次选择前可切换难度。轻松、标准、艰难的起始资源和普通差事报酬依次减少。购油与预付补给按原量交付。</p><p>每次抵达或中断后获得 1 点航迹。每项专长花费 1 点，可自由选择学习顺序。</p><div class="actions">' +
       btn('manage', '航迹与专长') +
       (canImport(data) ? btn('transfer', '迁移旧档') : '') +
       '</div>' +
-      '<p>点击行动或按 A / B / C / D。燃料见底时，下一次行动是最后的补给机会。信用点用完仍可航行。</p>' +
-      '<h3>回放记录</h3><p>复盘不发放航迹。卡池已更新，旧码须在原版回放。旧档可在首次选择前单独迁移。</p><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2.0 复盘码"><div class="actions">' +
+      '<p>点击行动或按 A / B / C / D。燃料见底后只有一次行动，仍无油就中断。可以购油或核销有效凭证。船队援助和维修工单需要相应条件，每局各限一次。信用点用完仍可航行。</p>' +
+      '<h3>回放记录</h3><p>复盘不发放航迹。v0.2.0 与 v0.2.1 的记录按旧规则回看。续档码中「~」前是已完成的旧记录，之后按新版结算。</p><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2.x 复盘码"><div class="actions">' +
       btn('watch', '读取复盘码') +
       (data.last ? btn('last', '上局记录') : '') +
       '</div><h3>重新出发</h3><p>重开将替换当前进度，已获得的航迹与专长保留。</p><input id="seed" aria-label="航程种子" inputmode="numeric" maxlength="10" value="' +

@@ -15,7 +15,7 @@ import {
 } from './model.ts'
 import type { Action, Card, State, Route, Portrait } from './model.ts'
 type Effect = Omit<Action, 'text' | 'result'> & { text?: string }
-export function card(s: State): Card {
+export function card(s: State, historical = false): Card {
   const id = s.id,
     entry = book[id],
     t = [...(entry?.opts || [])]
@@ -582,9 +582,8 @@ export function card(s: State): Card {
     case 'SOS': {
       face = 'radio'
       who = port(s) ? '港内值守台' : '巡航拖船'
-      body = port(s)
-        ? '燃料归零，船仍系在栈桥。末班加注窗即将落锁。值守员接受工时抵偿，也能当场买油。窗口一关，就只能留下。'
-        : '油表归零。巡航拖船在近距频道问我要不要接管，收工时也收现款。「只停这一次。下一班到来前，你的电池就会耗尽。」'
+      body = (port(s) ? '船还系在栈桥。加注窗只剩最后一分钟。' : '船在漂移。巡航拖船只肯等到备用电池耗尽。') +
+        '油表归零，不能启程。这次行动后仍没有燃料，航程就会中断。'
       const token = shipment(s)
       if (token)
         a('窗口确认了编号，补给入舱，凭证注销。', {
@@ -593,6 +592,31 @@ export function card(s: State): Card {
           fuel: token === 'box' ? 5 : 3,
         })
       else a('两枚信用点换来三格应急油。', { text: '付两枚信用点，接上油管。', fuel: 3, money: -2 })
+      // Earlier releases offered work on every SOS. Decode it only inside a completed replay prefix.
+      if (!historical) {
+        const aid = h('help') && reachable(s, 'res') && !h('aidUsed')
+        const pump = [3, 5].includes(s.station) && !s.history.some((x) => x.id === 'SOS' && x.key === 'D') &&
+          !(h('drift') && s.station === reached(s, 'SPC-05') + 1)
+        if (aid) {
+          add('弥禾在短波里认出了我的呼号。「我们匀出了一份油，只够帮这一次。」')
+          a('弥禾替我结清了这次加注，船队的应急份额已经用完。', {
+            text: '请弥禾把船队留的那份油转给我。', fuel: 2, flags: ['aidUsed'],
+          })
+        } else {
+          add('公共频道里只有自动回执。附近没有能赶来送油的船。')
+          a('我守着频道，直到最后一盏指示灯暗下去。没有船能及时赶到。', {
+            text: '发出求救信号，守听最后一轮回音。',
+          })
+        }
+        a('我收起接头，交回了通行签。', { text: '放弃补给，结束本次航行。' })
+        if (pump) {
+          add('栈桥上挂着一张急修单。转运泵卡住了，修好可以领油。')
+          a('老泵重新转动。值班员收走急修单，按工时给我结了油。', {
+            text: '修好转运泵，用急修单换油。', skill: 1, fuel: 3,
+          })
+        }
+        break
+      }
       a('轮值结束，约好的推进剂一格格注入。', {
         text: '「我替班，工钱直接折油。」',
         fuel: h('cold') || (h('modified') && s.station - reached(s, 'SPC-01') <= 2) ? 1 : 2,
