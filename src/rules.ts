@@ -149,7 +149,8 @@ export function apply(old: State, a: Action, key: string): State {
   } else {
     const id = old.id
     if (id !== 'SOS') s.count++
-    const contact = a.meet || a.board
+    // The public evacuation shuttle does not give out a private frequency.
+    const contact = old.miheArc && id === 'MAIN-01' && a.board === 'res' ? undefined : a.meet || a.board
     if (contact && !s.people.includes(contact)) s.people.push(contact)
     if (contact && !s.contacts.includes(contact)) s.contacts.push(contact)
     if (a.board) {
@@ -174,6 +175,7 @@ export function apply(old: State, a: Action, key: string): State {
     s.errors += Number(!!a.error)
     if (a.error) s.recap += ' 姿态校准线又灭了一条。'
     if ((a.threat || 0) > 0) s.recap += ' 我的呼号被抄进了拦截名单。'
+    if (s.miheArc && id === 'EXL-01' && s.station === 1 && !a.board) s.route = null
     if (id === 'CAR-08' || id === 'FRT-08') s.route = null
     if (id === 'MAIN-03') {
       s.station = 9

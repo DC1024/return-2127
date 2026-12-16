@@ -66,6 +66,7 @@ export type Card = {
   options: Action[]
 }
 export type State = {
+  miheArc?: true // New journeys starting with rules 0.3.1 only
   stamina?: number // absent while decoding v0.2
   upgradedAt?: number
   seed: number

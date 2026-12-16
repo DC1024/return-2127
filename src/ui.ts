@@ -7,6 +7,7 @@ import {
   price,
   learned,
   has,
+  done,
   dream,
   port,
   debt,
@@ -33,6 +34,8 @@ import {
   percent,
   rest,
   encounter,
+  version,
+  rulesVersion,
 } from './journey.ts'
 import { book } from './text.ts'
 import { rate } from './chance.ts'
@@ -211,7 +214,10 @@ function hud() {
   set('money', svg('M6 2h8l4 4v8l-4 4H6l-4-4V6Zm7 5H8v6h5') + '信用点<b>' + s.credits + '</b>')
   $('fuel').setAttribute('aria-label', '燃料 ' + s.fuel)
   $('money').setAttribute('aria-label', '信用点 ' + s.credits)
-  $('location').textContent = places[s.station] + (s.route && !s.end ? '  /  ' + routes[s.route] : '')
+  const shuttle = s.miheArc && s.route === 'res' && !done(s, 'EXL-01')
+  const independent = s.miheArc && !s.route && done(s, 'EXL-07') && !done(s, 'CAR-08') && !done(s, 'FRT-08')
+  const ship = shuttle ? '撤离接驳艇' : s.route ? routes[s.route] : independent ? '散客船位' : ''
+  $('location').textContent = places[s.station] + (ship && !s.end ? '  /  ' + ship : '')
   set(
     'stations',
     places
@@ -457,6 +463,12 @@ function log(g: State, review = false) {
     .map((p) => people[p])
     .join('、')
   const gear = [
+    has(g, 'transferPass') ? '安置船通行签' : '',
+    has(g, 'callSign') ? '短波记录 · 苔灯四' : '',
+    has(g, 'dispatchStub') ? '调度联' : '',
+    has(g, 'escortCopy') ? '护送名单副本' : '',
+    has(g, 'radioCheck') ? '核实的改港令尾码' : '',
+    has(g, 'stampCheck') ? '已核对双道压印' : '',
     has(g, 'paper') ? '纸质交接记录' : '',
     has(g, 'box') ? '预付箱坐标' : has(g, 'pin') ? '提货口令' : has(g, 'paid') ? '补给已核销' : '',
     has(g, 'ledger') ? '领班的旧账簿' : '',
@@ -483,7 +495,7 @@ function log(g: State, review = false) {
         places[h.station] +
         (h.arrival ? ' → ' + places[h.arrival] : '') +
         ' · ' +
-        (h.station === 9 ? '返航舱' : h.route ? routes[h.route] : '') +
+        (h.station === 9 ? '返航舱' : g.miheArc && h.id === 'MAIN-01' && h.key === 'B' ? '撤离接驳艇' : h.route ? routes[h.route] : '') +
         '<span>燃料 ' +
         h.fuel +
         '　信用点 ' +
@@ -652,7 +664,7 @@ function settings() {
       svg('M4 3h13v14H4zm3 0v14m3-10h4m-4 4h4M2 7h3m-3 6h3') +
       '航行日志</button>' +
       '</div><p>版本 ' +
-      '0.3.0' +
+      version + (s.miheArc ? '' : ' · 本局沿用 v' + rulesVersion(s) + '，新局启用新版') +
       '　·　种子 ' +
       s.seed +
       '　·　' +

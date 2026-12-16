@@ -1,15 +1,24 @@
+import { mihe, landfall } from './mihe.ts'
 import * as core from './rules.ts'
 import { card } from './events.ts'
 import { has, port, learned, skills, shipment, payable } from './model.ts'
 import type { Action, State, Difficulty } from './model.ts'
 import { d20, supplied } from './chance.ts'
-export { awaitingDeparture, boarded, ending, firstLeg } from './rules.ts'
+export { awaitingDeparture, boarded, firstLeg } from './rules.ts'
 
-export const version = '0.3.0'
+export const version = '0.3.1'
+export const previous = '0.3.0'
+export const rulesVersion = (s: State) => s.miheArc ? version : previous
+export function ending(s: State) {
+  const body = core.ending(s)
+  if (!s.miheArc || s.end !== 'earth') return body
+  const memory = landfall(s)
+  return memory ? body.replace('\n2127 年', '\n' + memory + '\n2127 年') : body
+}
 export const capacity = 6
 export const energy = (s: State) => s.stamina ?? capacity
 export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1): State {
-  return { ...core.fresh(seed, start, mask, difficulty), stamina: capacity }
+  return { ...core.fresh(seed, start, mask, difficulty), miheArc: true, stamina: capacity }
 }
 export function legAction(s: State): Action {
   const n = s.station + 1
@@ -96,6 +105,7 @@ const checks: Record<string, [number, string, ('fuel' | 'fatal')?]> = {
 export const percent = (a: Action) => (21 - (a.dc ?? 1)) * 5
 export function encounter(s: State) {
   const c = card(s)
+  if (s.miheArc) mihe(s, c)
   const id = s.id,
     stock = supplied(s),
     ops = c.options
@@ -260,11 +270,11 @@ function upgrade(old: State): State {
 export function code(s: State) {
   const n = s.upgradedAt ?? 0
   const prefix = n ? core.code({ ...s, sequence: s.sequence.slice(0, n) }).split('/')[5] + '!' : ''
-  return [version, s.seed, s.start, s.mask, s.difficulty, prefix + s.sequence.slice(n)].join('/')
+  return [rulesVersion(s), s.seed, s.start, s.mask, s.difficulty, prefix + s.sequence.slice(n)].join('/')
 }
 export function replay(raw: string): State {
   const text = raw.trim()
-  if (!text.startsWith(version + '/')) return upgrade(core.replay(text))
+  if (!text.startsWith(version + '/') && !text.startsWith(previous + '/')) return upgrade(core.replay(text))
   const fields = text.split('/')
   if (
     fields.length !== 6 ||
@@ -275,6 +285,10 @@ export function replay(raw: string): State {
   const [prefix, seq] = fields[5].includes('!') ? fields[5].split('!') : ['', fields[5]]
   const base = ['0.2.2', ...fields.slice(1, 5), prefix].join('/')
   let s = upgrade(core.replay(base))
+  if (fields[0] === version) {
+    if (prefix) throw Error('旧局请使用原版复盘码')
+    s.miheArc = true
+  }
   for (const key of seq) s = key === '-' ? depart(s) : step(s, key)
   return s
 }

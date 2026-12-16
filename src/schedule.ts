@@ -49,14 +49,17 @@ export function schedule(s: State) {
     return due.id
   }
   if (n === 1 && !count) return { res: 'EXL-01', frt: 'CAR-01', rim: 'FRT-01' }[s.route!]
-  if (n === 1 && s.route === 'res' && !d('EXL-06')) return 'EXL-06'
+  if (n === 1 && (s.route === 'res' || (s.miheArc && d('EXL-01'))) && !d('EXL-06')) return 'EXL-06'
   if (n === 1 && d('EXL-06') && !d('EXL-07') && count >= 3) return 'EXL-07'
   if ((n === 2 || n === 3) && reached(s, 'EXL-01') < n && s.history.some(x=>x.id==='EXL-01' && x.key!=='R') && !d('EXL-02')) return 'EXL-02'
   if (n === 2 && cargo && !d('CAR-02') && reached(s, 'CAR-01') < 2) return 'CAR-02'
   if (n === 2 && rim && !d('FRT-02') && reached(s, 'FRT-01') < 2) return 'FRT-02'
-  if (n === 3 && count < 3 && s.route === 'res' && res && !d('EXL-03')) return 'EXL-03'
+  if (!s.miheArc && n === 3 && count < 3 && s.route === 'res' && res && !d('EXL-03')) return 'EXL-03'
   if (n === 4 && cargo && h('heavy') && !d('CAR-05')) return 'CAR-05'
-  if (n === 5 && res && (d('EXL-03') || d('EXL-04')) && !d('EXL-05')) return 'EXL-05'
+  const returnVisit = s.miheArc
+    ? h('escortCopy') || h('radioCheck') || (d('EXL-04') && (h('help') || h('loanCard') || h('manifest')))
+    : d('EXL-03') || d('EXL-04')
+  if (n === 5 && res && returnVisit && !d('EXL-05')) return 'EXL-05'
   if (n === 7 && deliver && service && !d('FRT-07') && rim) return 'FRT-07'
   if (n === 7 && cargo && !d('CAR-07')) return 'CAR-07'
   if (n === 7 && cargo && !d('CAR-08') && count >= 1) return 'CAR-08'
@@ -70,6 +73,9 @@ export function schedule(s: State) {
     if (id.startsWith('RES') && s.history.filter((x) => x.id.startsWith('RES')).length >= 5) return
     bag.push({ id, w: w * (topics[id] && recent.includes(topics[id]) ? 0.55 : 1) })
   }
+  // A public bulletin competes with ordinary dock events, even after switching ships.
+  if (s.miheArc && service && (n === 3 || n === 5) && d('EXL-01') && n - reached(s, 'EXL-01') >= 2 &&
+      (h('transferPass') || h('callSign') || h('dispatchStub'))) add('EXL-03', 12)
   const low = s.fuel <= 2
   if (n <= 3) {
     add('RES-09', 14, low && s.credits <= 1)
@@ -85,7 +91,7 @@ export function schedule(s: State) {
     add('CAR-03', 9, n === 2 && cargo && (d('CAR-01') || d('CAR-02')))
     add('CAR-04', 10, n === 3 && cargo)
     add('CAR-06', 8, n === 3 && cargo && !h('crowded') && !h('hidden') && !h('casual'))
-    add('EXL-03', 6, n === 3 && res)
+    if (!s.miheArc) add('EXL-03', 6, n === 3 && res)
     add('SPC-03', 8, n === 3 && res && reachable(s, 'frt'))
   }
   if (n === 3 || n === 5 || n === 7) {
