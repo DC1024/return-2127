@@ -294,3 +294,17 @@ dialog .actions{margin-top:12px}
 /* Reserve room for punctuation at the end of long Chinese lines. */
 #story {padding-inline-end:.5em;overflow-wrap:anywhere;line-break:strict}
 #face {flex:none}
+
+/* Action odds and costs stay beside the choice on wide screens. */
+.chance{color:var(--cyan);background:#1f2838}
+[data-theme=day] .chance{background:#e1eff1}
+.changes{max-width:320px;justify-content:flex-end}
+#energy b{color:var(--cyan)}
+#energy.low b{color:#ff926f}
+[data-theme=day] #energy.low b{color:#9a341e}
+[data-key=R]{border-style:dashed}
+dialog .entry .row{flex-wrap:wrap}
+@media(max-width:950px){.tank{display:none}}
+@media(max-width:760px){.changes{max-width:none;justify-content:flex-start}}
+@media(max-width:440px){.stat svg{display:none}nav button svg{display:none}nav button{min-width:44px;justify-content:center}}
+@media(max-width:370px){header nav{gap:3px}.stat{gap:2px}.stat b{font-size:15px}#skills{padding:0 4px}}

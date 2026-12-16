@@ -1,5 +1,6 @@
 import { has, done, reached, reachable, shipment, payable } from './model.ts'
 import type { State } from './model.ts'
+import { supplied } from './chance.ts'
 export const topics: Record<string, string> = {}
 for (const [topic, list] of Object.entries({
   oil: 'RES-01 RES-03 RES-09 RES-10 RES-12',
@@ -50,7 +51,7 @@ export function schedule(s: State) {
   if (n === 1 && !count) return { res: 'EXL-01', frt: 'CAR-01', rim: 'FRT-01' }[s.route!]
   if (n === 1 && s.route === 'res' && !d('EXL-06')) return 'EXL-06'
   if (n === 1 && d('EXL-06') && !d('EXL-07') && count >= 3) return 'EXL-07'
-  if ((n === 2 || n === 3) && reached(s, 'EXL-01') < n && d('EXL-01') && !d('EXL-02')) return 'EXL-02'
+  if ((n === 2 || n === 3) && reached(s, 'EXL-01') < n && s.history.some(x=>x.id==='EXL-01' && x.key!=='R') && !d('EXL-02')) return 'EXL-02'
   if (n === 2 && cargo && !d('CAR-02') && reached(s, 'CAR-01') < 2) return 'CAR-02'
   if (n === 2 && rim && !d('FRT-02') && reached(s, 'FRT-01') < 2) return 'FRT-02'
   if (n === 3 && count < 3 && s.route === 'res' && res && !d('EXL-03')) return 'EXL-03'
@@ -62,7 +63,9 @@ export function schedule(s: State) {
   if (count >= [0, 3, 3, 3, 3, 2, 2, 2][n]) return ''
   const bag: { id: string; w: number }[] = []
   const recent = s.history.slice(-2).map((x) => topics[x.id])
+  const stock = s.stamina === undefined || supplied(s)
   const add = (id: string, w: number, condition = true) => {
+    if (!stock && ['RES-01','RES-03','RES-04','RES-08','RES-09','RES-10','SPC-02'].includes(id)) return
     if (!condition || !eligible(id) || s.queue.some((q) => q.id === id)) return
     if (id.startsWith('RES') && s.history.filter((x) => x.id.startsWith('RES')).length >= 5) return
     bag.push({ id, w: w * (topics[id] && recent.includes(topics[id]) ? 0.55 : 1) })

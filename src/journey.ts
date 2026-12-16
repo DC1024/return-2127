@@ -1,0 +1,280 @@
+import * as core from './rules.ts'
+import { card } from './events.ts'
+import { has, port, learned, skills, shipment, payable } from './model.ts'
+import type { Action, State, Difficulty } from './model.ts'
+import { d20, supplied } from './chance.ts'
+export { awaitingDeparture, boarded, ending, firstLeg } from './rules.ts'
+
+export const version = '0.3.0'
+export const capacity = 6
+export const energy = (s: State) => s.stamina ?? capacity
+export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1): State {
+  return { ...core.fresh(seed, start, mask, difficulty), stamina: capacity }
+}
+export function legAction(s: State): Action {
+  const n = s.station + 1
+  return { ...core.legAction(s), stamina: n > 1 && port({ ...s, station: n }) ? 1 : 0 }
+}
+
+// Cost is paid on either outcome. Only success carries the original rewards,
+// flags, follow-up, and route change. Debt and delivery use different actions.
+const work: Record<string, string> = {
+  'RES-01': 'CD',
+  'RES-02': 'ABC',
+  'RES-03': 'BD',
+  'RES-05': 'ABC',
+  'RES-06': 'ABCD',
+  'RES-07': 'ABC',
+  'RES-08': 'BC',
+  'RES-09': 'B',
+  'EXL-01': 'A',
+  'EXL-02': 'B',
+  'EXL-03': 'AB',
+  'EXL-06': 'BCD',
+  'EXL-07': 'BC',
+  'CAR-01': 'C',
+  'CAR-02': 'A',
+  'CAR-03': 'A',
+  'CAR-04': 'AC',
+  'CAR-05': 'C',
+  'CAR-06': 'C',
+  'CAR-07': 'BC',
+  'FRT-01': 'AB',
+  'FRT-02': 'B',
+  'FRT-04': 'A',
+  'FRT-07': 'AC',
+  'SPC-01': 'D',
+  'SPC-02': 'BD',
+  'SPC-03': 'BCD',
+  'SPC-04': 'D',
+  'SPC-05': 'D',
+  'SPC-06': 'D',
+  SOS: 'D',
+}
+const heavy = new Set([
+  'RES-02B',
+  'RES-05A',
+  'RES-06B',
+  'RES-07B',
+  'EXL-06C',
+  'EXL-07B',
+  'CAR-05C',
+  'CAR-06C',
+  'SPC-02B',
+  'SOSD',
+])
+// Minimum d20, failure report, optional extra loss or critical accident.
+const checks: Record<string, [number, string, ('fuel' | 'fatal')?]> = {
+  'RES-01C': [5, '原船赶不上交接，撮合费没拿到。'],
+  'RES-02A': [4, '工时单未通过复核，这班白忙了。'],
+  'RES-03B': [6, '接头堵了，混合油全漏进回收槽。'],
+  'RES-03D': [3, '滤芯破裂，油款已经付了。'],
+  'RES-05A': [7, '拖缆断开，货柜滑进碎石带。'],
+  'RES-05B': [8, '罐壁裂开，机械臂空手收回。'],
+  'RES-06B': [5, '新阀口径不对，工料钱没能退回来。'],
+  'RES-06D': [3, '阀芯碎了，只好替他们呼叫维修站。'],
+  'RES-07A': [5, '芯片都受了潮，没人收。'],
+  'RES-07B': [7, '泵里只有一层油泥。'],
+  'RES-11A': [5, '暗礁击穿姿态舱，航船失去控制。', 'fatal'],
+  'EXL-06C': [5, '复写纸已经褪色，名单核验没能通过。'],
+  'EXL-06D': [2, '交接时刻不全，申请被退了回来。'],
+  'EXL-02B': [6, '搬运单被退回，老人只能回去排队。'],
+  'CAR-02A': [5, '配平单被退回，领班没付工钱。'],
+  'CAR-03A': [7, '夹层卡住了，重新靠泊用掉一格油。', 'fuel'],
+  'CAR-05C': [6, '锁扣断开，货舱失压，航行被迫终止。', 'fatal'],
+  'FRT-03B': [6, '回波散了，搜索耗掉一格油。', 'fuel'],
+  'FRT-05B': [6, '错过避风点，搜索耗掉一格油。', 'fuel'],
+  'FRT-06B': [6, '碎石撞毁了姿态控制器。', 'fatal'],
+  'SPC-01D': [3, '管路还在漏，损失了一格油。', 'fuel'],
+  'SPC-02B': [8, '切割引发泄压，燃料芯被卷走了。'],
+  'SPC-02D': [3, '气密门变形，没能取出燃料芯。'],
+  'SPC-05C': [7, '飞船偏离航道，再也没能恢复姿态。', 'fatal'],
+  'SPC-05D': [4, '引力井边缘打滑，多耗了一格油。', 'fuel'],
+  'SPC-06D': [5, '拟合中断，修正方向耗掉一格油。', 'fuel'],
+  SOSD: [4, '转运泵未能复位，最后的接管时间到了。'],
+}
+export const percent = (a: Action) => (21 - (a.dc ?? 1)) * 5
+export function encounter(s: State) {
+  const c = card(s)
+  const id = s.id,
+    stock = supplied(s),
+    ops = c.options
+  // Work compensation is negotiated in advance, independent of the market.
+  if (id === 'RES-02' || id === 'RES-07') {
+    ops[1].fuel = Math.max(2, ops[1].fuel || 0)
+  }
+  if (id === 'CAR-02' && has(s, 'expert')) {
+    c.body += '\n「上回你替我找出了三笔错账。今天把清单做完，再给你一格船油。」'
+    ops[0].fuel = 1
+    ops[0].result += ' 周领班兑现了承诺，把一格船油划给我。'
+  }
+  if (id === 'FRT-02' && (has(s, 'mechanic') || has(s, 'charts'))) {
+    c.body += '\n「上回在维修坞多亏你搭手。帮我校完这把尺，备用油分你一格。」'
+    ops[1].fuel = 1
+    ops[1].result += ' 夏岚从自己的副罐分给我一格油。'
+  }
+  // A timely identification avoids the original trap, but the approach still burns fuel.
+  const approach: Record<string, string> = {
+    'FRT-03': '接近时发现了作废的前缀。我及时折返，没留下尾迹。',
+    'FRT-04': '散热翼早已冰冷。我在伏击艇亮灯前脱离了接驳口。',
+    'FRT-05': '我在禁航线前读懂了加密头，赶在警戒灯亮起之前转向。',
+  }
+  if (approach[id]) {
+    const miss = ops[0]
+    ops[0] = { text: miss.text, result: approach[id], fuel: miss.fuel, dc: 9, miss }
+  }
+  if (id === 'SOS') {
+    const sale = port(s) && stock && !has(s, 'emergencySale' + s.station)
+    const token = shipment(s)
+    c.body = '油表归零，不能启程。只剩一次原地行动，仍为零就会自动中断。'
+    if (token) c.body += '\n本站预付凭证有效。'
+    else if (sale) c.body += '\n本站有一份应急油，限购一次。'
+    else {
+      c.body += '\n此处没有可售燃料，信用点无法换油。'
+      ops[0].blocked = '无供应'
+    }
+    if (!token) ops[0].flags = ['emergencySale' + s.station]
+    if (ops[1].fuel) c.body += '\n弥禾认出了我的工号。「上次你帮大家核了名单，这份油留给你。」'
+    else if (!port(s) && stock && !has(s, 'tow' + s.station)) {
+      c.body += '\n巡航拖船愿意分油，须自己出舱接管。'
+      ops[1] = {
+        text: '穿上作业服，出舱接驳。',
+        result: '接头锁紧，拖船留下两格油。',
+        stamina: -2,
+        fuel: 2,
+        flags: ['tow' + s.station],
+        dc: 6,
+        miss: { text: '', result: '对接超时，拖船离开了。' },
+      }
+    }
+    if (!ops[1].fuel) ops[1].text = '发出最后一轮信号。附近没有救援船。'
+    if (ops[3] && learned(s.mask, 1)) c.body += '\n栈桥还有一张转运泵急修单。'
+  }
+  if (id === 'EXL-08') {
+    const witness = s.history.some((x) => x.id === 'EXL-06' && x.key === 'B')
+    c.body += witness
+      ? '\n「你替我作证，我才分到那张折叠床。今天轮到我替你付船费了。」'
+      : '\n「你留下来帮我们对完名单。今天这趟船费算我们的。」'
+    ops[0].money = 1
+    ops[0].result += ' 当晚安置廊的幸存者把一枚船费转回我的账户。'
+  }
+  if (id === 'EXL-04' && ops[0].money && !stock)
+    ops[0] = {
+      text: '听完船规，替下一位乘客留着空位。',
+      result: '船上没有多余的油，弥禾收好登记单。',
+      flags: ['seat'],
+    }
+  if (id === 'CAR-08' && !stock) ops[0].blocked = '无供应'
+  if (!stock && ['FRT-03', 'FRT-05'].includes(id)) {
+    ops[1].fuel = 0
+    ops[1].result = '我们找到了避风点，储罐已经空了。'
+  }
+  if (!stock && id === 'FRT-07') {
+    ops[2].fuel = 0
+    ops[2].result = '我把信标接好，值守箱里只剩空罐。'
+  }
+  if (id === 'EXL-05' && !has(s, 'wait') && !has(s, 'shuttle') && !has(s, 'help') && !has(s, 'loanCard')) {
+    ops[2].fuel = 0
+    ops[2].result = '弥禾点点头，让大家退回矿道。'
+  }
+  if (id === 'EXL-05' && has(s, 'shuttle'))
+    c.body += ' 穿梭艇乘客托弥禾留了两枚燃料芯，提醒巡逻风险时可以带走。'
+  c.options = ops
+    .filter((a) => a.skill === undefined || learned(s.mask, a.skill))
+    .map((a, i) => {
+      const k = 'ABCD'[i],
+        tag = id + k
+      if (a.skill !== undefined) a.text += '（' + skills[a.skill] + '解锁）'
+      if (!a.redeem && (work[id]?.includes(k) || (id === 'RES-12' && payable(s).length && k === 'B')))
+        a.stamina = heavy.has(tag) ? -2 : -1
+      const check = checks[tag]
+      if (check) {
+        const [dc, result, loss] = check
+        a.dc = dc
+        a.miss = {
+          text: a.text,
+          result,
+          fatal: loss === 'fatal',
+          fuel: loss === 'fuel' ? -1 : Math.min(0, a.fuel || 0),
+          money: Math.min(0, a.money || 0),
+        }
+      }
+      if (a.miss) Object.assign(a.miss, { text: a.text, stamina: a.stamina })
+      return a
+    })
+  return c
+}
+export function options(s: State) {
+  return s.end || core.awaitingDeparture(s) ? [] : encounter(s).options
+}
+export function rest(s: State): Action | undefined {
+  if (
+    energy(s) > 2 ||
+    !s.fuel ||
+    s.end ||
+    core.awaitingDeparture(s) ||
+    s.id.startsWith('MAIN') ||
+    ['EXL-04', 'EXL-08', 'EXL-05', 'RES-12', 'CAR-08', 'FRT-08'].includes(s.id) ||
+    (s.id === 'FRT-07' && shipment(s))
+  )
+    return
+  return { text: '放弃这次机会，回舱休息。', stamina: 3, result: '我睡过了这班交接。醒来时，窗口已关闭。' }
+}
+export function preview(s: State, a: Action) {
+  if (a.blocked) return null
+  const d = core.preview(s, a)
+  const stamina = Math.min(capacity - energy(s), a.stamina ?? 0)
+  return !d || energy(s) + stamina < 0 ? null : { ...d, stamina }
+}
+function commit(s: State, a: Action, key: string) {
+  const delta = preview(s, a)
+  if (!delta) throw Error('行动不可用')
+  const next = core.apply(s, a, key)
+  next.stamina = energy(s) + delta.stamina
+  next.history.at(-1)!.stamina = next.stamina
+  return next
+}
+export function depart(s: State) {
+  if (!core.awaitingDeparture(s) || !s.fuel || s.end) throw Error('不可离港')
+  return commit(s, legAction(s), '-')
+}
+export function step(s: State, key: string) {
+  const a = key === 'R' ? rest(s) : options(s)['ABCD'.indexOf(key)]
+  if (!a || key.length !== 1 || !preview(s, a)) throw Error('行动不可用')
+  if (!a.dc || !a.miss) return commit(s, a, key)
+  const die = d20(s),
+    ok = die >= a.dc,
+    outcome = ok ? a : a.miss
+  const result =
+    'd20 掷出 ' + die + ' · 需 ≥ ' + a.dc + ' · ' + (ok ? '成功' : '失败') + '。' + outcome.result
+  return commit(s, { ...outcome, result }, key)
+}
+
+// The old replay is resolved by the old engine up to !. Preserve its nested
+// ~ boundary, route RNG, pending event and history. New draws use turn/station.
+function upgrade(old: State): State {
+  const s: State = { ...old, stamina: capacity }
+  if (old.sequence.length) s.upgradedAt = old.sequence.length
+  return s
+}
+export function code(s: State) {
+  const n = s.upgradedAt ?? 0
+  const prefix = n ? core.code({ ...s, sequence: s.sequence.slice(0, n) }).split('/')[5] + '!' : ''
+  return [version, s.seed, s.start, s.mask, s.difficulty, prefix + s.sequence.slice(n)].join('/')
+}
+export function replay(raw: string): State {
+  const text = raw.trim()
+  if (!text.startsWith(version + '/')) return upgrade(core.replay(text))
+  const fields = text.split('/')
+  if (
+    fields.length !== 6 ||
+    !/^(?:[ABCD-]+(?:~[ABCD-]*)?!)?[ABCDR-]*$/.test(fields[5]) ||
+    fields[5].length > 160
+  )
+    throw Error('复盘格式错误')
+  const [prefix, seq] = fields[5].includes('!') ? fields[5].split('!') : ['', fields[5]]
+  const base = ['0.2.2', ...fields.slice(1, 5), prefix].join('/')
+  let s = upgrade(core.replay(base))
+  for (const key of seq) s = key === '-' ? depart(s) : step(s, key)
+  return s
+}

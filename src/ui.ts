@@ -28,9 +28,14 @@ import {
   ending,
   awaitingDeparture,
   legAction,
-} from './rules.ts'
+  energy,
+  capacity,
+  percent,
+  rest,
+  encounter,
+} from './journey.ts'
 import { book } from './text.ts'
-import { card as eventCard } from './events.ts'
+import { rate } from './chance.ts'
 import { read, save, balance, purchase, migrate, canImport, importOnce } from './save.ts'
 import { panorama, portrait } from './art.ts'
 import { chime, unlock } from './audio.ts'
@@ -62,7 +67,8 @@ function sound() {
   $('sound').setAttribute('aria-label', label)
   set(
     'sound',
-    svg('M2 7h4l5-4v14l-5-4H2Z ' + (data.mute ? 'M14 8l5 5m0-5-5 5' : 'M13.5 7q3 3 0 6m2-9q6 6 0 12')) + label,
+    svg('M2 7h4l5-4v14l-5-4H2Z ' + (data.mute ? 'M14 8l5 5m0-5-5 5' : 'M13.5 7q3 3 0 6m2-9q6 6 0 12')) +
+      label,
   )
 }
 const message = (g: State) =>
@@ -92,12 +98,43 @@ function renderAction(a: Action, i: number) {
         Math.abs(n) +
         '</em>'
       : ''
-  const badges = delta
-    ? (delta.ending === 'FAIL-01' ? '<em class="cost">航程中断</em>' : '') +
-      item('燃料', delta.fuel) + item('信用点', delta.credits) + item('航迹', delta.traces)
-    : '<em class="cost">资源不足</em>'
-  const control = i === -1 ? 'id="depart"' : 'data-key="' + 'ABCD'[i] + '"'
-  const key = i === -1 ? '↗' : 'ABCD'[i]
+  const fail = a.miss && preview(s, a.miss)
+  const key = i === -1 ? '↗' : 'ABCDR'[i]
+  const control = i === -1 ? 'id="depart"' : 'data-key="' + key + '"'
+  const warn = (d: NonNullable<typeof delta>) =>
+    d.ending.startsWith('FAIL') ? '航程中断' : s.fuel + d.fuel === 0 ? '归零 · 仅一次补救' : ''
+  const mark = (text: string, kind = 'cost') => (text ? '<em class="' + kind + '">' + text + '</em>' : '')
+  const cost = (d: NonNullable<typeof delta>, label: string) => mark(warn(d) ? label + warn(d) : '')
+  const badges = !delta
+    ? mark(
+        (a.blocked && '0% · ' + a.blocked) || (energy(s) + (a.stamina || 0) < 0 ? '体力不足' : '资源不足'),
+      ) +
+      (a.blocked
+        ? ''
+        : mark(percent(a) + '%', 'chance') +
+          item('体力', Math.min(0, a.stamina || 0)) +
+          item('信用点', Math.min(0, a.money || 0)) +
+          item('燃料', Math.min(0, a.fuel || 0)))
+    : mark(
+        a.dc
+          ? percent(a) + '% · d20 ≥ ' + a.dc
+          : s.id === 'SOS' && i === 1 && !a.fuel
+            ? '救援 0%'
+            : '100% · 必成',
+        'chance',
+      ) +
+      item('体力', delta.stamina) +
+      item(fail && delta.fuel !== fail.fuel ? '成功燃料' : '燃料', delta.fuel) +
+      item(fail && delta.credits !== fail.credits ? '成功信用点' : '信用点', delta.credits) +
+      item(fail && delta.traces !== fail.traces ? '成功航迹' : '航迹', delta.traces) +
+      cost(delta, fail ? '成功后' : '') +
+      (fail
+        ? item('失败燃料', fail.fuel !== delta.fuel ? fail.fuel : 0) +
+          item('失败信用点', fail.credits !== delta.credits ? fail.credits : 0) +
+          item('失败航迹', fail.traces !== delta.traces ? fail.traces : 0) +
+          cost(fail, '失败即') +
+          (!warn(fail) && fail.fuel === delta.fuel ? mark(a.miss?.error ? '失败损伤仪表' : '失败无收益') : '')
+        : '')
   return (
     '<button class="choice' +
     (i === 3 ? ' special' : '') +
@@ -140,6 +177,9 @@ function difficultyPanel() {
             level.fuel +
             ' · 信用点 ' +
             level.credits +
+            '<br>补给机会 ' +
+            rate[i] +
+            '%' +
             '</span></button>',
         )
         .join('') +
@@ -153,6 +193,9 @@ function hud() {
   set('skills', svg('M10 2l2 5 6 1-4 4 1 6-5-3-5 3 1-6-4-4 6-1Z') + '专长 · ' + balance(data))
   $('skills').title = '航迹余额 ' + balance(data) + ' · 查看专长'
   $('skills').setAttribute('aria-label', '航迹与专长，可用航迹 ' + balance(data))
+  set('energy', '体力<b>' + energy(s) + '</b>')
+  $('energy').title = '体力 ' + energy(s) + ' / ' + capacity + ' · 低至 2 点可放弃普通事件休息'
+  $('energy').classList.toggle('low', energy(s) <= 2)
   $('fuel').classList.toggle('low', s.fuel < 2)
   set(
     'fuel',
@@ -326,8 +369,9 @@ function show() {
       prev,
     )
   } else {
-    const card = eventCard(s)
-    const choices = options(s).map(renderAction).join('')
+    const card = encounter(s)
+    const pause = rest(s)
+    const choices = card.options.map(renderAction).join('') + (pause ? renderAction(pause, 4) : '')
     scene(
       card.scene,
       card.face,
@@ -345,15 +389,9 @@ function advance() {
   show()
 }
 function choose(key: string) {
-  if (
-    dreamFrame >= 0 ||
-    data.intro ||
-    s.end ||
-    panel.open ||
-    !options(s)['ABCD'.indexOf(key)] ||
-    !preview(s, options(s)['ABCD'.indexOf(key)])
-  )
-    return
+  if (dreamFrame >= 0 || data.intro || s.end || panel.open) return
+  const action = key === 'R' ? rest(s) : options(s)['ABCD'.indexOf(key)]
+  if (!action || !preview(s, action)) return
   s = step(s, key)
   if (s.end) {
     data.last = code(s)
@@ -377,7 +415,10 @@ function modal(title: string, body: string) {
   window.clearTimeout(timer)
   set(
     'inner',
-    '<div class="top"><h2 id="panel-title">' + title + '</h2><button id="close" aria-label="关闭">×</button></div>' + body,
+    '<div class="top"><h2 id="panel-title">' +
+      title +
+      '</h2><button id="close" aria-label="关闭">×</button></div>' +
+      body,
   )
   if (!panel.open) panel.showModal()
   $('close').focus({ preventScroll: true })
@@ -424,6 +465,7 @@ function log(g: State, review = false) {
         h.fuel +
         '　信用点 ' +
         h.credits +
+        (h.stamina === undefined ? '' : '　体力 ' + h.stamina) +
         '</span></div></div>',
     )
     .join('')
@@ -583,21 +625,23 @@ function settings() {
     '<div class="preferences">' +
       '<button id="theme" class="secondary"></button>' +
       '<button id="sound" class="secondary" aria-description="背景音乐《2127: Return Flight》"></button>' +
-      '<button id="log" class="secondary">' + svg('M4 3h13v14H4zm3 0v14m3-10h4m-4 4h4M2 7h3m-3 6h3') + '航行日志</button>' +
+      '<button id="log" class="secondary">' +
+      svg('M4 3h13v14H4zm3 0v14m3-10h4m-4 4h4M2 7h3m-3 6h3') +
+      '航行日志</button>' +
       '</div><p>版本 ' +
-      '0.2.4' +
+      '0.3.0' +
       '　·　种子 ' +
       s.seed +
       '　·　' +
       levels[s.difficulty].name +
       '　·　可用航迹 ' +
       balance(data) +
-      '</p><p>新局首次选择前可切换难度。轻松、标准、艰难的起始资源和普通差事报酬依次减少。购油与预付补给按原量交付。</p><p>每次抵达或中断后获得 1 点航迹。每项专长花费 1 点，可自由选择学习顺序。</p><div class="actions">' +
+      '</p><p>首选前可切换难度。轻松、标准、艰难的随机补给机会分别为 75%、50%、25%。每站只判一次，深空不能买油。已约定的工钱、凭证与人情另算。</p><p>体力上限 6。抵达第 2、3、5、7 站恢复 1。剩余不超过 2 点时可按 R 放弃普通机会，休息恢复 3 点。</p><p>掷出点数达到门槛即成功。失败仍扣标明的付出。必成行动不掷骰，执行成功也可能有代价。</p><p>每次抵达或中断后获得 1 点航迹。每项专长花费 1 点，可自由选择学习顺序。</p><div class="actions">' +
       btn('manage', '航迹与专长') +
       (canImport(data) ? btn('transfer', '迁移旧档') : '') +
       '</div>' +
       '<p>点击行动或按 A / B / C / D。燃料见底后只有一次行动，仍无油就中断。可以购油或核销有效凭证。船队援助和维修工单需要相应条件，每局各限一次。信用点用完仍可航行。</p>' +
-      '<h3>回放记录</h3><p>复盘不发放航迹。v0.2.0 与 v0.2.1 的记录按旧规则回看。续档码中「~」前是已完成的旧记录，之后按新版结算。</p><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2.x 复盘码"><div class="actions">' +
+      '<h3>回放记录</h3><p>复盘不发放航迹。旧版输入保留原判定。续档码中「!」前为旧航程，之后体力从 6 点起算。</p><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2 或 v0.3 复盘码"><div class="actions">' +
       btn('watch', '读取复盘码') +
       (data.last ? btn('last', '上局记录') : '') +
       '</div><h3>重新出发</h3><p>重开将替换当前进度，已获得的航迹与专长保留。</p><input id="seed" aria-label="航程种子" inputmode="numeric" maxlength="10" value="' +
@@ -768,7 +812,15 @@ document.addEventListener('click', (e) => {
   }
 })
 document.addEventListener('keydown', (e) => {
-  if (!e.isComposing && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && /^[a-d]$/i.test(e.key) && !panel.open)
+  if (
+    !e.isComposing &&
+    !e.repeat &&
+    !e.ctrlKey &&
+    !e.altKey &&
+    !e.metaKey &&
+    /^[a-dr]$/i.test(e.key) &&
+    !panel.open
+  )
     choose(e.key.toUpperCase())
 })
 show()

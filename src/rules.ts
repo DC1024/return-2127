@@ -90,7 +90,8 @@ export function preview(s: State, a: Action) {
     left = s.fuel + fuel
   if (left < 0 || s.credits + credits < 0) return null
   let ending = ''
-  if (s.id === 'SOS' && !left) ending = 'FAIL-01'
+  if (a.fatal) ending = 'FAIL-03'
+  else if (s.id === 'SOS' && !left) ending = 'FAIL-01'
   else if (left > 0 && !awaitingDeparture(s)) {
     if (a.error && s.errors >= 2) ending = 'FAIL-03'
     else if ((a.threat || 0) > 0 && s.threat + (a.threat || 0) >= 3) ending = 'FAIL-02'
@@ -101,7 +102,7 @@ export function preview(s: State, a: Action) {
   }
   return { fuel, credits, traces: Number(!!ending) + Number(!!a.trace), ending }
 }
-function apply(old: State, a: Action, key: string): State {
+export function apply(old: State, a: Action, key: string): State {
   const delta = preview(old, a)
   if (!delta) throw Error('行动不可用')
   const s: State = {
@@ -195,7 +196,7 @@ function apply(old: State, a: Action, key: string): State {
       route: s.route,
       fuel: s.fuel,
       credits: s.credits,
-      cause: (a.error ? 'E' : '') + ((a.threat || 0) > 0 ? 'T' : ''),
+      cause: (a.error || a.fatal ? 'E' : '') + ((a.threat || 0) > 0 ? 'T' : ''),
     })
   }
   if (delta.ending) {
