@@ -1,6 +1,6 @@
 import { replay as decodeOld } from './legacy/rules.ts'
-import { code, fresh, replay } from './rules.ts'
-import { version, priorVersion, getSkills, skills, price, learned } from './model.ts'
+import { code, fresh, replay, version, previous as diceVersion, rulesVersion } from './journey.ts'
+import { version as classic, priorVersion, getSkills, skills, price, learned } from './model.ts'
 import type { State } from './model.ts'
 
 export type Save = {
@@ -73,7 +73,7 @@ export function importOnce(s: Save, text: string) {
 }
 
 function restore(raw: Record<string, unknown>): Save {
-  if ((raw.version !== version && raw.version !== priorVersion) ||
+  if ((raw.version !== version && raw.version !== diceVersion && raw.version !== classic && raw.version !== priorVersion) ||
       typeof raw.code !== 'string' || !raw.code.startsWith(raw.version + '/')) throw Error()
   const game = replay(raw.code)
   const owned = raw.owned
@@ -104,8 +104,14 @@ export function read(): Save {
   try {
     lastWritten = localStorage.getItem(name)
     if (lastWritten !== null) return restore(JSON.parse(lastWritten))
-    const prior = localStorage.getItem('return2127.' + priorVersion)
-    if (prior !== null) return restore(JSON.parse(prior))
+    for (const v of [diceVersion, classic, priorVersion]) {
+      const value = localStorage.getItem('return2127.' + v)
+      if (value === null) continue
+      const restored = restore(JSON.parse(value))
+      const g = restored.game
+      if (!g.sequence) restored.game = fresh(g.seed, g.start, restored.owned, g.difficulty)
+      return restored
+    }
     for (const key of ['return2127.0.1.4', 'return2127.0.1.3', 'return2126.0.1.2', previous]) {
       const value = localStorage.getItem(key)
       if (!value) continue
@@ -124,7 +130,7 @@ export function save(s: Save) {
   try {
     if (protect || localStorage.getItem(name) !== lastWritten) return false
     const text = JSON.stringify({
-      version,
+      version: rulesVersion(s.game),
       code: code(s.game),
       intro: s.intro,
       mute: s.mute,

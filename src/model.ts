@@ -37,6 +37,11 @@ export type Follow = {
   link?: Route
 }
 export type Action = {
+  stamina?: number
+  dc?: number
+  miss?: Action
+  blocked?: string
+  fatal?: boolean
   text: string
   result: string
   fuel?: number
@@ -61,6 +66,9 @@ export type Card = {
   options: Action[]
 }
 export type State = {
+  miheArc?: true // New journeys starting with rules 0.3.1 only
+  stamina?: number // absent while decoding v0.2
+  upgradedAt?: number
   seed: number
   rng: number
   start: number
@@ -96,6 +104,7 @@ export type State = {
     route: Route | null
     fuel: number
     credits: number
+    stamina?: number
     cause: string
   }[]
 }

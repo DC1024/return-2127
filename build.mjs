@@ -12,6 +12,7 @@ const js = (
     entryPoints: ['src/ui.ts'],
     write: false,
     bundle: true,
+    loader: { '.wav': 'base64' },
     target: 'es2020',
     charset: 'utf8',
     minify: true,
@@ -19,7 +20,7 @@ const js = (
 ).outputFiles[0].text
 const read = (p) => readFileSync('src/' + p, 'utf8')
 writeFileSync(
-  '2127-v0.2.4.html',
+  '2127-v0.3.1.html',
   read('index.html')
     .replace('/*style*/', () => read('style.css'))
     .replace('/*script*/', () => js)

@@ -90,7 +90,8 @@ export function preview(s: State, a: Action) {
     left = s.fuel + fuel
   if (left < 0 || s.credits + credits < 0) return null
   let ending = ''
-  if (s.id === 'SOS' && !left) ending = 'FAIL-01'
+  if (a.fatal) ending = 'FAIL-03'
+  else if (s.id === 'SOS' && !left) ending = 'FAIL-01'
   else if (left > 0 && !awaitingDeparture(s)) {
     if (a.error && s.errors >= 2) ending = 'FAIL-03'
     else if ((a.threat || 0) > 0 && s.threat + (a.threat || 0) >= 3) ending = 'FAIL-02'
@@ -101,7 +102,7 @@ export function preview(s: State, a: Action) {
   }
   return { fuel, credits, traces: Number(!!ending) + Number(!!a.trace), ending }
 }
-function apply(old: State, a: Action, key: string): State {
+export function apply(old: State, a: Action, key: string): State {
   const delta = preview(old, a)
   if (!delta) throw Error('行动不可用')
   const s: State = {
@@ -148,7 +149,8 @@ function apply(old: State, a: Action, key: string): State {
   } else {
     const id = old.id
     if (id !== 'SOS') s.count++
-    const contact = a.meet || a.board
+    // The public evacuation shuttle does not give out a private frequency.
+    const contact = old.miheArc && id === 'MAIN-01' && a.board === 'res' ? undefined : a.meet || a.board
     if (contact && !s.people.includes(contact)) s.people.push(contact)
     if (contact && !s.contacts.includes(contact)) s.contacts.push(contact)
     if (a.board) {
@@ -173,6 +175,7 @@ function apply(old: State, a: Action, key: string): State {
     s.errors += Number(!!a.error)
     if (a.error) s.recap += ' 姿态校准线又灭了一条。'
     if ((a.threat || 0) > 0) s.recap += ' 我的呼号被抄进了拦截名单。'
+    if (s.miheArc && id === 'EXL-01' && s.station === 1 && !a.board) s.route = null
     if (id === 'CAR-08' || id === 'FRT-08') s.route = null
     if (id === 'MAIN-03') {
       s.station = 9
@@ -195,7 +198,7 @@ function apply(old: State, a: Action, key: string): State {
       route: s.route,
       fuel: s.fuel,
       credits: s.credits,
-      cause: (a.error ? 'E' : '') + ((a.threat || 0) > 0 ? 'T' : ''),
+      cause: (a.error || a.fatal ? 'E' : '') + ((a.threat || 0) > 0 ? 'T' : ''),
     })
   }
   if (delta.ending) {
