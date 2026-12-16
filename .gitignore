@@ -1,0 +1,13 @@
+/node_modules/
+/evidence/
+/CARDS.md
+/2127-v*.html
+/dist/
+/build/
+__pycache__/
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+*.log
+.DS_Store
