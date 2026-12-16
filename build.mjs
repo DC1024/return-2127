@@ -12,6 +12,7 @@ const js = (
     entryPoints: ['src/ui.ts'],
     write: false,
     bundle: true,
+    loader: { '.wav': 'base64' },
     target: 'es2020',
     charset: 'utf8',
     minify: true,
