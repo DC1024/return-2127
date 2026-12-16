@@ -20,7 +20,7 @@ const js = (
 ).outputFiles[0].text
 const read = (p) => readFileSync('src/' + p, 'utf8')
 writeFileSync(
-  '2127-v0.3.0.html',
+  '2127-v0.3.1.html',
   read('index.html')
     .replace('/*style*/', () => read('style.css'))
     .replace('/*script*/', () => js)
