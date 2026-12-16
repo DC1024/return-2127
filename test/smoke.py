@@ -44,6 +44,7 @@ def zero_fuel(browser, engine):
             for k in inputs:
                 if k=='-': p.click('#depart')
                 else: p.keyboard.press(k.lower())
+                p.locator('.rolling').wait_for(state='detached')
         assert event()=='SOS' and p.inner_text('#fuel b')=='0', (mode,event(),p.inner_text('#status'))
         assert not p.locator('#depart').count()
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
@@ -87,6 +88,7 @@ def zero_fuel(browser, engine):
                 p.keyboard.press('a')
                 assert p.inner_text('#money b')=='7'
             else: key('B')
+            p.locator('.rolling').wait_for(state='detached')
             assert before!=p.inner_text('#status')
             if mode=='paid':
                 p.reload()
@@ -225,12 +227,12 @@ with sync_playwright() as pw:
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
             before=int(p.inner_text('#energy b'))
             p.dblclick(target)
-            result=p.inner_text('.recap')
+            result=p.inner_text('.verdict')
             assert '掷出 3' in result and ('成功' if skill else '失败') in result,result
             assert '03 回合' in p.inner_text('#status')
             assert int(p.inner_text('#energy b'))==before-(1 if skill else 2)
             p.reload()
-            assert p.inner_text('.recap')==result
+            assert p.inner_text('.verdict')==result
             assert int(p.inner_text('#energy b'))==before-(1 if skill else 2)
             p.keyboard.press('b')
             if not skill:
