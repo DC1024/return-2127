@@ -16,6 +16,7 @@ def zero_fuel(browser, engine):
         ctx=browser.new_context(viewport=dict(width=320 if mobile else 1280,height=840),has_touch=mobile)
         p=ctx.new_page()
         p.set_default_timeout(8000)
+        p.set_default_navigation_timeout(90000)
         errors=[]
         p.on('pageerror', lambda error:errors.append(str(error)))
         if mode=='upgrade':
@@ -63,6 +64,7 @@ def zero_fuel(browser, engine):
             hit('#back')
             assert '本局航迹 +1' in p.inner_text('#content')
             if mode=='upgrade':
+                hit('#settings')
                 assert p.get_attribute('#sound','aria-label')=='开启声音'
                 assert p.get_attribute('#theme','aria-label')=='切换到夜间模式'
                 assert p.evaluate("JSON.parse(localStorage.getItem('return2127.0.2.0')).code").endswith(inputs)
@@ -82,9 +84,11 @@ with sync_playwright() as pw:
     for engine in os.getenv('ENGINES','chromium webkit').split():
         opts={'executable_path':os.environ['CHROME']} if engine=='chromium' and 'CHROME' in os.environ else {}
         b=getattr(pw,engine).launch(**opts)
-        for mobile in (False,True):
-            ctx=b.new_context(viewport=dict(width=320 if mobile else 1280,height=840),has_touch=mobile)
+        for width in (1280,390,320):
+            mobile=width<500
+            ctx=b.new_context(viewport=dict(width=width,height=840),has_touch=mobile)
             p=ctx.new_page()
+            p.set_default_navigation_timeout(90000)
             errors=[]
             p.on('pageerror',lambda error:errors.append(str(error)))
             p.add_init_script("""window.loops=[];const start=AudioBufferSourceNode.prototype.start;
@@ -97,24 +101,90 @@ with sync_playwright() as pw:
             assert '2127' in p.title() and not p.evaluate('loops.length')
             hit=p.tap if mobile else p.click
             if p.locator('#skip').count(): hit('#skip')
-            else: hit('#theme')
+            else:
+                hit('#settings')
+                hit('#close')
             assert p.inner_text('h1')=='先相信谁'
             p.wait_for_function('()=>loops.length>0',timeout=15000)
+            def layout():
+                assert not p.locator('footer').count()
+                assert p.locator('header nav button').count()==2
+                assert p.locator('header #money + #skills').count()==1
+                money=p.locator('#money').bounding_box()
+                skills=p.locator('#skills').bounding_box()
+                assert money['x']+money['width']<=skills['x']
+                assert abs(money['y']+money['height']/2-skills['y']-skills['height']/2)<2
+                assert p.locator('#status').bounding_box()['y']<p.locator('article').bounding_box()['y']
+                assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            def status(station,turn):
+                assert p.inner_text('#status')==f'第 {station:02d} 站 · {turn:02d} 回合 · 已自动保存'
+            def open_panel(selector):
+                if mobile: hit(selector)
+                else:
+                    p.focus(selector)
+                    p.keyboard.press('Enter')
+                p.wait_for_selector('#panel[open]')
+                assert p.evaluate("document.activeElement.id=='close'")
+            def guard():
+                assert p.eval_on_selector('#panel','el=>el.scrollWidth<=el.clientWidth')
+                original=p.inner_text('#status')
+                for key in 'abcd': p.keyboard.press(key)
+                assert p.inner_text('#status')==original and p.is_visible('#panel')
+            def escape():
+                p.keyboard.press('Escape')
+                p.wait_for_selector('#panel',state='hidden')
+            layout()
+            status(0,0)
+            assert not p.is_visible('#panel') and not p.is_visible('#theme')
+            open_panel('#skills')
+            assert '专长' in p.inner_text('#panel-title')
+            guard()
+            escape()
+            if not mobile: assert p.evaluate("document.activeElement.id=='skills'")
             if mobile: hit('[data-key=B]')
             else: p.keyboard.press('b')
             assert p.inner_text('#fuel b')=='4' and p.inner_text('h1')=='已登船，尚未离港'
+            status(0,1)
             hit('#depart')
+            status(1,1)
             assert p.inner_text('#fuel b')=='3'
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
             assert p.evaluate('loops')==[[0,48,48,2]]
             p.reload()
             assert p.get_attribute('#content','data-event')=='EXL-01' and p.inner_text('#fuel b')=='3'
             assert not p.evaluate('loops.length')
+            open_panel('#settings')
+            guard()
+            if not mobile:
+                p.keyboard.press('Tab')
+                assert p.evaluate("document.activeElement.id=='theme'")
+                p.keyboard.press('Space')
+            else: hit('#theme')
+            assert p.get_attribute('html','data-theme')=='day'
             hit('#sound')
+            assert p.inner_text('#sound')=='开启声音'
+            hit('#log')
+            assert p.inner_text('#panel-title')=='航行日志'
+            assert p.input_value('#code').startswith('0.2.2/') and p.input_value('#code').endswith('/B-')
+            assert p.locator('.entry').count()>=1
+            guard()
+            escape()
+            if not mobile: assert p.evaluate("document.activeElement.id=='settings'")
             p.reload()
+            layout()
+            status(1,1)
+            assert not p.is_visible('#panel') and p.get_attribute('html','data-theme')=='day'
+            assert p.get_attribute('#content','data-event')=='EXL-01'
+            open_panel('#settings')
             assert p.get_attribute('#sound','aria-label')=='开启声音'
+            assert p.get_attribute('#theme','aria-label')=='切换到夜间模式'
+            hit('#sound')
+            hit('#theme')
+            assert p.inner_text('#sound')=='静音' and p.get_attribute('html','data-theme')=='night'
+            hit('#close')
+            status(1,1)
             assert not errors,errors
-            print('PASS',engine,b.version,'320 touch' if mobile else '1280 keyboard',url,'BGM 48s stereo, boarding, departure, save, mute')
+            print('PASS',engine,b.version,f'{width} touch' if mobile else '1280 keyboard',url,'BGM 48s stereo, boarding, departure, save, header, panels, shortcuts, theme, mute')
             ctx.close()
         zero_fuel(b,engine)
         b.close()
