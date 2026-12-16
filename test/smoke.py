@@ -10,8 +10,8 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 url=os.getenv('PLAY_URL',f'http://127.0.0.1:{server.server_port}/')
 def zero_fuel(browser, engine):
     # Each path starts in an isolated browser context. Only the upgrade test seeds an old save.
-    for mode, inputs in [('empty','A-BBC-BCA-'), ('paid','B-AABA-ACC-'),
-                         ('aid','B-ABBA-ACC-'), ('upgrade','A-BBC-BCA-')]:
+    for mode, inputs in [('empty','A-AA-AAC-C-'), ('paid','A-AA-AAC-'),
+                         ('aid','B-ABAA-ABC-'), ('upgrade','A-BBC-BCA-')]:
         mobile = mode in ('empty', 'aid')
         ctx=browser.new_context(viewport=dict(width=320 if mobile else 1280,height=840),has_touch=mobile)
         p=ctx.new_page()
@@ -35,6 +35,11 @@ def zero_fuel(browser, engine):
         def event():
             return p.get_attribute('#content','data-event')
         if mode!='upgrade':
+            if mode=='paid':
+                hit('#settings')
+                p.fill('#seed','4')
+                hit('#restart')
+                hit('#confirm')
             if p.locator('#skip').count(): hit('#skip')
             for k in inputs:
                 if k=='-': p.click('#depart')
@@ -46,6 +51,9 @@ def zero_fuel(browser, engine):
         p.reload()
         assert event()=='SOS' and pending==p.inner_text('#status')
         if mode in ('empty','upgrade'):
+            if mode=='empty':
+                assert int(p.inner_text('#money b'))>=2
+                assert '无供应' in p.inner_text('[data-key=A]')
             assert p.is_disabled('[data-key=A]')
             assert '燃料 +' not in p.inner_text('#choices')
             assert '航程中断' in p.inner_text('[data-key=B]')
@@ -60,7 +68,7 @@ def zero_fuel(browser, engine):
             assert '本局航迹 +1' in p.inner_text('#content')
             assert ('可用航迹 3' if mode=='upgrade' else '可用航迹 1') in p.inner_text('#content')
             hit('#review')
-            assert p.input_value('#code').endswith(inputs+('~' if mode=='upgrade' else '')+'B')
+            assert p.input_value('#code').endswith(inputs+('~!' if mode=='upgrade' else '')+'B')
             hit('#back')
             assert '本局航迹 +1' in p.inner_text('#content')
             if mode=='upgrade':
@@ -71,11 +79,18 @@ def zero_fuel(browser, engine):
         else:
             key('A' if mode=='paid' else 'B')
             assert p.inner_text('#fuel b')==('3' if mode=='paid' else '2')
-            assert p.inner_text('#money b')==('3' if mode=='paid' else '5')
+            assert p.inner_text('#money b')==('3' if mode=='paid' else '6')
             assert event() not in ('FAIL-01','SOS')
             before=p.inner_text('#status')
-            key('B')
+            if mode=='aid':
+                assert '作证' in p.inner_text('#story')
+                p.keyboard.press('a')
+                assert p.inner_text('#money b')=='7'
+            else: key('B')
             assert before!=p.inner_text('#status')
+            if mode=='paid':
+                p.reload()
+                assert p.get_attribute('#content','data-event')!='SOS'
         assert not errors,errors
         ctx.close()
         print('PASS zero fuel',engine,mode)
@@ -165,7 +180,7 @@ with sync_playwright() as pw:
             assert p.inner_text('#sound')=='开启声音'
             hit('#log')
             assert p.inner_text('#panel-title')=='航行日志'
-            assert p.input_value('#code').startswith('0.2.2/') and p.input_value('#code').endswith('/B-')
+            assert p.input_value('#code').startswith('0.3.0/') and p.input_value('#code').endswith('/B-')
             assert p.locator('.entry').count()>=1
             guard()
             escape()
@@ -187,5 +202,40 @@ with sync_playwright() as pw:
             print('PASS',engine,b.version,f'{width} touch' if mobile else '1280 keyboard',url,'BGM 48s stereo, boarding, departure, save, header, panels, shortcuts, theme, mute')
             ctx.close()
         zero_fuel(b,engine)
+        for skill in (False,True):
+            ctx=b.new_context(viewport=dict(width=320,height=720))
+            p=ctx.new_page()
+            if skill:
+                p.add_init_script('''if(!localStorage.getItem('return2127.0.2.2'))
+                  localStorage.setItem('return2127.0.2.2', JSON.stringify({
+                    version:'0.2.2',code:'0.2.2/2127001/1/1/1/B-A',owned:1,intro:false}))''')
+            p.goto(url,timeout=90000)
+            if not skill:
+                if p.locator('#skip').count(): p.click('#skip')
+                assert '100%' in p.inner_text('[data-key=B]')
+                p.keyboard.press('b')
+                p.click('#depart')
+                p.keyboard.press('a')
+            target='[data-key=D]' if skill else '[data-key=C]'
+            label=p.inner_text(target)
+            assert ('95% · d20 ≥ 2' if skill else '80% · d20 ≥ 5') in label,label
+            if skill: assert '（航港调度解锁）' in label
+            assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            before=int(p.inner_text('#energy b'))
+            p.dblclick(target)
+            result=p.inner_text('.recap')
+            assert '掷出 3' in result and ('成功' if skill else '失败') in result,result
+            assert '03 回合' in p.inner_text('#status')
+            assert int(p.inner_text('#energy b'))==before-(1 if skill else 2)
+            p.reload()
+            assert p.inner_text('.recap')==result
+            assert int(p.inner_text('#energy b'))==before-(1 if skill else 2)
+            p.keyboard.press('b')
+            if not skill:
+                assert p.inner_text('#energy b')=='1'
+                p.click('[data-key=R]')
+                assert p.inner_text('#energy b')=='4'
+            ctx.close()
+            print('PASS dice, reload, stamina',engine,skill)
         b.close()
 server.shutdown()
