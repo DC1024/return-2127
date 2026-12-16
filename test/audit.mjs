@@ -22,12 +22,16 @@ for (const k of 'ABC') {
   )
   assert.throws(() => depart(n))
 }
-const dry = before('notes', 'MAIN-02')
-const out = replay(code(dry).slice(0, -1))
+// A real arrival at zero just before mandatory contact. The earlier rescue already spent the favor.
+const out = replay('0.2.2/4/0/0/0/B-ACCA-BCB-ABC-CCC-BCC-BA-A-')
+const dry = step(out, 'A')
 assert.deepEqual([out.station, out.fuel, out.id], [8, 0, 'SOS'])
 assert.throws(() => depart(out))
 assert.equal(step(out, 'C').id, 'FAIL-01')
-assert.equal(step(out, 'B').id, 'MAIN-02')
+assert.equal(step(out, 'B').id, 'FAIL-01')
+assert.equal(dry.id, 'MAIN-02')
+assert(has(out, 'aidUsed'))
+assert.equal(out.credits - dry.credits, 2)
 assert.equal(preview({ ...dry, id: 'MAIN-03' }, options({ ...dry, id: 'MAIN-03' })[0]), null)
 const after = step({ ...dry, fuel: 1 }, 'C')
 assert.equal(after.fuel, 2)
@@ -54,7 +58,7 @@ assert(!next.queue.some((q) => q.id === 'EXL-04'))
 console.log(
   'PASS boarding, no same-port burn, SOS before contact, AI gate, same-turn offset, absent contacts, transferred berth',
 )
-const choice = before('redeem-FRT-07', 'FRT-07')
+const choice = replay('0.2.2/2515/2/3/1/B-CAAB-CCA-ABB-CCC-')
 assert.equal(shipment(choice), 'box')
 for (const id of ['RES-12', 'FRT-07', 'SOS', 'leg']) {
   const test = {
@@ -139,3 +143,55 @@ for (const bad of [
 console.log(
   'PASS growth-only migration v0.1.1–4, invalid logs, choice of skills, no double-spend and no mid-run skill rewrite',
 )
+
+// Default seed. The prepaid box is not yet valid at station 3.
+const dryInputs = 'A-BBC-BCA-'
+const current = '0.2.2/2127001/0/0/1/'
+const previous = '0.2.0/2127001/0/0/1/'
+const stranded = replay(current + dryInputs)
+assert.deepEqual([stranded.station, stranded.credits, stranded.fuel, stranded.id], [3, 0, 0, 'SOS'])
+assert(has(stranded, 'box') && !shipment(stranded))
+assert.throws(() => step(stranded, 'A'))
+assert.throws(() => depart(stranded))
+assert.throws(() => step(stranded, 'D'))
+for (const k of 'BC') {
+  const lost = step(stranded, k)
+  assert.equal(lost.id, 'FAIL-01')
+  assert.equal(lost.station, 3)
+  assert.equal(lost.history.length, stranded.history.length + 1)
+  assert.equal(lost.traces, 1)
+  assert.throws(() => step(lost, k))
+  assert.deepEqual(replay(code(lost)), lost)
+}
+const paid = step(replay(current + 'B-AABA-ACC-'), 'A')
+assert.deepEqual([paid.station, paid.fuel, paid.credits, paid.id], [3, 3, 3, 'EXL-03'])
+const aid = replay(current + 'B-ABBA-ACC-')
+assert.equal(step({...aid, contacts: []}, 'B').id, 'FAIL-01')
+const helped = step(aid, 'B')
+assert.equal(helped.fuel, 2)
+assert(has(helped, 'aidUsed'))
+const fixed = step(replay('0.2.2/2127001/1/2/1/' + dryInputs), 'D')
+assert.equal(fixed.fuel, 3)
+assert.equal(fixed.credits, 0)
+for (const state of [fixed, helped]) {
+  for (const station of [3, 4, 5, 6, 7, 8]) {
+    const again = {...replay(code(state)), id:'SOS', station, pendingLeg:false, fuel:0, credits:0}
+    assert.throws(() => step(again, 'D'))
+    assert.equal(step(again, 'B').id, 'FAIL-01')
+    assert(!options(again).some(a => preview(again, a)?.fuel > 0 && !a.redeem))
+  }
+}
+const repeated = dryInputs + 'BCBC-ABABAB-BBA-BABAB-BAB-CA'
+const oldWin = replay(previous + repeated)
+assert.equal(oldWin.end, 'earth')
+assert.equal(oldWin.history.filter(h => h.id === 'SOS').length, 9)
+assert.throws(() => replay(current + repeated))
+assert.deepEqual(replay(code(oldWin)), oldWin)
+const pending = replay(previous + dryInputs + 'BCBC-A')
+assert.equal(pending.id, 'SOS')
+const mixed = step(pending, 'B')
+assert.equal(mixed.id, 'FAIL-01')
+assert.equal(code(mixed), current + dryInputs + 'BCBC-A~B')
+assert.deepEqual(replay(code(mixed)), mixed)
+assert.throws(() => replay(current + dryInputs + '~~B'))
+console.log('PASS automatic fuel loss, paid rescue, single-use help and repair, historical and mixed replay')
