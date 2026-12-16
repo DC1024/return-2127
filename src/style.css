@@ -308,3 +308,6 @@ dialog .entry .row{flex-wrap:wrap}
 @media(max-width:760px){.changes{max-width:none;justify-content:flex-start}}
 @media(max-width:440px){.stat svg{display:none}nav button svg{display:none}nav button{min-width:44px;justify-content:center}}
 @media(max-width:370px){header nav{gap:3px}.stat{gap:2px}.stat b{font-size:15px}#skills{padding:0 4px}}
+
+#energy svg{display:block;fill:currentColor;stroke:none;shape-rendering:crispEdges;flex:none}
+@media(max-width:440px){#energy svg{width:14px;height:14px}}

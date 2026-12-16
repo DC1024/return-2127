@@ -102,7 +102,7 @@ function renderAction(a: Action, i: number) {
   const key = i === -1 ? '↗' : 'ABCDR'[i]
   const control = i === -1 ? 'id="depart"' : 'data-key="' + key + '"'
   const warn = (d: NonNullable<typeof delta>) =>
-    d.ending.startsWith('FAIL') ? '航程中断' : s.fuel + d.fuel === 0 ? '归零 · 仅一次补救' : ''
+    d.ending.startsWith('FAIL') ? '航程中断' : s.fuel + d.fuel === 0 ? '燃油即将归零' : ''
   const mark = (text: string, kind = 'cost') => (text ? '<em class="' + kind + '">' + text + '</em>' : '')
   const cost = (d: NonNullable<typeof delta>, label: string) => mark(warn(d) ? label + warn(d) : '')
   const badges = !delta
@@ -111,7 +111,7 @@ function renderAction(a: Action, i: number) {
       ) +
       (a.blocked
         ? ''
-        : mark(percent(a) + '%', 'chance') +
+        : (a.dc ? mark(percent(a) + '%', 'chance') : '') +
           item('体力', Math.min(0, a.stamina || 0)) +
           item('信用点', Math.min(0, a.money || 0)) +
           item('燃料', Math.min(0, a.fuel || 0)))
@@ -120,9 +120,10 @@ function renderAction(a: Action, i: number) {
           ? percent(a) + '% · d20 ≥ ' + a.dc
           : s.id === 'SOS' && i === 1 && !a.fuel
             ? '救援 0%'
-            : '100% · 必成',
+            : '',
         'chance',
       ) +
+      (key === 'R' ? mark('跳过本回合', 'chance') : '') +
       item('体力', delta.stamina) +
       item(fail && delta.fuel !== fail.fuel ? '成功燃料' : '燃料', delta.fuel) +
       item(fail && delta.credits !== fail.credits ? '成功信用点' : '信用点', delta.credits) +
@@ -133,7 +134,7 @@ function renderAction(a: Action, i: number) {
           item('失败信用点', fail.credits !== delta.credits ? fail.credits : 0) +
           item('失败航迹', fail.traces !== delta.traces ? fail.traces : 0) +
           cost(fail, '失败即') +
-          (!warn(fail) && fail.fuel === delta.fuel ? mark(a.miss?.error ? '失败损伤仪表' : '失败无收益') : '')
+          (!warn(fail) && fail.fuel === delta.fuel ? mark(a.miss?.error ? '失败损伤仪表' : '') : '')
         : '')
   return (
     '<button class="choice' +
@@ -193,7 +194,8 @@ function hud() {
   set('skills', svg('M10 2l2 5 6 1-4 4 1 6-5-3-5 3 1-6-4-4 6-1Z') + '专长 · ' + balance(data))
   $('skills').title = '航迹余额 ' + balance(data) + ' · 查看专长'
   $('skills').setAttribute('aria-label', '航迹与专长，可用航迹 ' + balance(data))
-  set('energy', '体力<b>' + energy(s) + '</b>')
+  $('energy').setAttribute('aria-label', '体力 ' + energy(s))
+  set('energy', svg('M9 1h6v3h-2v3h-2v2h6v2h-2v2h-2v2h-2v2H9v2H6v-4h2v-4H3V9h2V7h2V4h2Z') + '体力<b>' + energy(s) + '</b>')
   $('energy').title = '体力 ' + energy(s) + ' / ' + capacity + ' · 低至 2 点可放弃普通事件休息'
   $('energy').classList.toggle('low', energy(s) <= 2)
   $('fuel').classList.toggle('low', s.fuel < 2)
