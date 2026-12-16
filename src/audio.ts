@@ -1,5 +1,38 @@
 // Music uses the approved 48-second PCM master. The UI oscillators below
 // keep their original note sequences, envelope, timing and gain.
+import failed from '../assets/2127-Mission-Failed-preview.wav'
+import arrived from '../assets/2127-Signal-Received-preview.wav'
+
+let cue: AudioBufferSourceNode | undefined
+let generation = 0
+export function cancelCue() {
+  generation++
+  cue?.stop()
+  cue?.disconnect()
+  cue = undefined
+}
+export async function finish(home: boolean) {
+  cancelCue()
+  if (!enabled || !ctx) return
+  const c = ctx, current = generation
+  try {
+    const pcm = Uint8Array.from(atob(home ? arrived : failed), x => x.charCodeAt(0))
+    const buffer = await c.decodeAudioData(pcm.buffer)
+    if (!enabled || current !== generation) return
+    const source = c.createBufferSource(), gain = c.createGain()
+    source.buffer = buffer
+    gain.gain.value = 0.32
+    source.connect(gain).connect(c.destination)
+    source.onended = () => {
+      if (source === cue) cue = undefined
+      source.disconnect()
+      gain.disconnect()
+    }
+    cue = source
+    source.start()
+  } catch (error) { console.warn('结局音效无法播放', error) }
+}
+
 let ctx: AudioContext | undefined
 let music: AudioBuffer | undefined
 let decoding = false
@@ -48,6 +81,7 @@ async function load(c: AudioContext) {
 }
 
 function silence() {
+  cancelCue()
   enabled = false
   if (loop && music && ctx) {
     const now = ctx.currentTime
@@ -99,8 +133,6 @@ export function chime(kind: string, muted: boolean) {
   const c = ctx
   const notes: Record<string, number[]> = {
     tap: [392, 523],
-    home: [330, 494, 659, 784, 659],
-    lost: [294, 220, 147],
     tape: [659, 494, 523, 330],
     low: [196, 196],
     signal: [247, 370, 494],

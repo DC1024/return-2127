@@ -38,7 +38,7 @@ import { book } from './text.ts'
 import { rate } from './chance.ts'
 import { read, save, balance, purchase, migrate, canImport, importOnce } from './save.ts'
 import { panorama, portrait } from './art.ts'
-import { chime, unlock } from './audio.ts'
+import { chime, unlock, finish, cancelCue } from './audio.ts'
 
 const $ = (id: string) => document.getElementById(id)!
 const panel = $('panel') as HTMLDialogElement
@@ -276,7 +276,20 @@ function scene(
     body +
     '</p>' +
     controls
+  if (!data.intro) verdict()
   portrait($('face') as HTMLCanvasElement, face)
+}
+// Read the committed record only. The presentation never samples a die.
+const rollLine = /^d20 掷出 (\d+) · 需 ≥ (\d+) · (成功|失败)。/
+const die = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2 44 13V35L24 46 4 35V13Z M4 13 24 9 44 13 37 33 24 46 11 33 4 13 M11 33 24 9 37 33Z M24 2V9 M4 35 11 33 M44 35 37 33"/></svg>'
+let rolling = false
+function verdict() {
+  const roll = s.recap.match(rollLine)
+  if (!roll) return
+  const box = document.createElement('div')
+  box.className = 'verdict recap' + (roll[3] === '失败' ? ' miss' : '')
+  box.innerHTML = die + '<div><strong>掷出 ' + roll[1] + '</strong><small>需要 ≥' + roll[2] + '</small></div><b>' + roll[3] + '</b>'
+  $('content').prepend(box)
 }
 let dreamFrame = -1
 function show() {
@@ -307,7 +320,7 @@ function show() {
     timer = window.setTimeout(advance, 7000)
     return
   }
-  const prev = s.recap
+  const prev = s.recap.replace(rollLine, '')
   if (dreamFrame >= 0) {
     const scenes = [
       '我睡着了。引擎声变成一串齐整的字节。舱壁像一行行能擦掉的代码，剥落下来。连我上过班的航港，也是机器搭出来的吗？',
@@ -353,7 +366,7 @@ function show() {
   if (s.end) {
     const win = s.end === 'earth'
     const title = book[s.id].title
-    const body = ending(s)
+    const body = ending(s).replace(/d20 掷出 \d+ · 需 ≥ \d+ · /g, '')
     const note = '本局航迹 +' + (s.traces - s.start) + '　·　可用航迹 ' + balance(data)
     scene(
       win ? 'earth' : 'dark',
@@ -391,27 +404,35 @@ function advance() {
   show()
 }
 function choose(key: string) {
-  if (dreamFrame >= 0 || data.intro || s.end || panel.open) return
+  if (rolling || dreamFrame >= 0 || data.intro || s.end || panel.open) return
   const action = key === 'R' ? rest(s) : options(s)['ABCD'.indexOf(key)]
   if (!action || !preview(s, action)) return
   s = step(s, key)
   if (s.end) {
     data.last = code(s)
   }
-  chime(
-    s.end === 'earth'
-      ? 'home'
-      : s.end === 'lost'
-        ? 'lost'
-        : s.fuel === 0
-          ? 'low'
-          : s.id === 'MAIN-02'
-            ? 'signal'
-            : 'tap',
-    data.mute,
-  )
-  show()
+  const settled = s
+  const sounded = !data.mute
+  const reveal = () => {
+    rolling = false
+    document.querySelector('header')!.inert = false
+    show()
+    if (s.end && sounded && !data.mute) {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (settled === s && !data.mute && !document.hidden) void finish(s.end === 'earth')
+      }))
+    } else if (!s.end) {
+      chime(s.fuel === 0 ? 'low' : s.id === 'MAIN-02' ? 'signal' : 'tap', data.mute)
+    }
+  }
   window.scrollTo(0, 0)
+  if (action.dc && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    rolling = true
+    persist()
+    document.querySelector('header')!.inert = true
+    set('content', '<div class="rolling">' + die + '<span>判定中　需要 ≥' + action.dc + '</span></div>')
+    window.setTimeout(reveal, 680)
+  } else reveal()
 }
 function modal(title: string, body: string) {
   window.clearTimeout(timer)
@@ -457,7 +478,7 @@ function log(g: State, review = false) {
         '　' +
         h.action +
         '<br>' +
-        h.result +
+        h.result.replace(rollLine, '掷出 $1　需要 ≥$2　$3。') +
         '</p><div class="row">' +
         places[h.station] +
         (h.arrival ? ' → ' + places[h.arrival] : '') +
@@ -658,6 +679,7 @@ function settings() {
 }
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0]
 function start(seed: number) {
+  cancelCue()
   frame = 0
   dreamFrame = -1
   data.fixed = false
@@ -683,6 +705,7 @@ function confirmStart(seed: number) {
 // Use the browser's click count, not a timer that would swallow distinct actions.
 let committedClick = false
 document.addEventListener('click', (e) => {
+  if (rolling) return
   const t = e.target as HTMLElement
   if (t instanceof HTMLInputElement && t.readOnly) t.select()
   const button = t.closest('button')
@@ -823,6 +846,9 @@ document.addEventListener('keydown', (e) => {
     /^[a-dr]$/i.test(e.key) &&
     !panel.open
   )
-    choose(e.key.toUpperCase())
+    {
+      if (e.isTrusted && !data.mute && !rolling) unlock()
+      choose(e.key.toUpperCase())
+    }
 })
 show()

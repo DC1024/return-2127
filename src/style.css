@@ -311,3 +311,23 @@ dialog .entry .row{flex-wrap:wrap}
 
 #energy svg{display:block;fill:currentColor;stroke:none;shape-rendering:crispEdges;flex:none}
 @media(max-width:440px){#energy svg{width:14px;height:14px}}
+
+.rolling,.verdict{display:flex;align-items:center;gap:16px;color:var(--cyan)}
+.rolling{min-height:190px;justify-content:center;flex-direction:column}
+.rolling svg,.verdict svg{width:48px;height:48px;stroke-width:2;shape-rendering:crispEdges}
+.rolling svg{width:72px;height:72px;animation:tumble .68s steps(18,end) both}
+@keyframes tumble{
+ 0%{transform:translate(-60px,-16px) rotate(-400deg) scale(.55)}
+ 42%{transform:translate(-18px,12px) rotate(-160deg)}
+ 68%{transform:translate(6px,-10px) rotate(-48deg)}
+ 90%{transform:translateY(2px) rotate(6deg)}
+ 100%{transform:none}
+}
+#content>.verdict{color:var(--cyan);border-color:currentColor;padding:12px 16px;line-height:1.3}
+.verdict strong,.verdict b{font-size:21px}
+.verdict b{margin-left:auto}
+.verdict small{display:block;color:var(--paper);font-size:15px}
+#content>.verdict.miss{color:#ffa386}
+[data-theme=day] #content>.verdict.miss{color:#983819}
+@media(max-width:400px){#content>.verdict{gap:10px;padding:10px}.verdict svg{width:36px;height:36px}}
+@media(prefers-reduced-motion:reduce){.rolling svg{animation:none}}
