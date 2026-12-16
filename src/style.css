@@ -7,17 +7,21 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
 svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round}
-header,nav,.brand,nav button,.stat,footer,footer button,.location,.stations,.head,.label,.choice,.recap,.top,.row,.actions{display:flex;align-items:center}
-header,footer,.top,.row{justify-content:space-between}
-header{margin:0 2px 15px}
+nav,.brand,nav button,.stat,.location,.stations,.head,.label,.choice,.recap,.top,.row,.actions{display:flex;align-items:center}
+.top,.row{justify-content:space-between}
+header{display:grid;align-items:center;grid-template-columns:auto 1fr;gap:5px 12px;margin:0 2px 15px}
+#status{grid-row:2;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+header nav{grid-area:1/2/3/3;justify-self:end}
+#skills{font-weight:600;color:var(--amber);overflow-wrap:anywhere}
+.preferences{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.preferences button{display:flex;align-items:center;justify-content:center;gap:7px;padding-inline:4px}
 .brand{gap:14px;color:var(--amber)}
 .brand svg{width:107px;height:auto;fill:currentColor;stroke:none;shape-rendering:crispEdges}
 .brand span{font-size:15px;font-weight:650;letter-spacing:.38em;border-left:1px solid #636073;padding-left:16px;color:var(--paper)}
 nav{gap:13px}
-nav button,footer button{font-size:14px;gap:7px;color:#c5c9d6;height:38px}
+nav button{font-size:14px;gap:7px;color:#c5c9d6;min-height:42px}
 nav button{padding:0 11px;border:1px solid var(--line);border-radius:5px;background:#222738}
-nav button:hover,footer button:hover,.top button:hover{color:var(--amber)}
-#sound{padding:0;width:38px;justify-content:center}
+nav button:hover,.top button:hover{color:var(--amber)}
 .stat{gap:8px;font-size:13px;color:var(--muted);padding-right:11px}
 .stat b{color:var(--paper);font:600 18px var(--mono)}
 .stat svg{color:var(--cyan)}
@@ -71,9 +75,6 @@ h3{margin-top:19px;font-size:16px;color:var(--amber)}
 .progress{height:2px;width:100%;background:#393e54;margin:10px 0 18px}
 .progress div{height:100%;background:var(--amber);transform-origin:left;animation:playback 7s linear forwards}
 @keyframes playback{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-footer{font-size:13px;color:#9fa9be;padding:5px 2px;gap:8px}
-footer button{font-size:13px;color:#afb6c9;flex:none}
-footer svg{width:16px}
 dialog{background:#1c2131;color:var(--paper);border:1px solid #4c536b;border-radius:9px;padding:0;width:min(92%,620px);max-height:86svh;overscroll-behavior:contain}
 dialog::backdrop{background:#080a14cc}
 #inner{padding:0 24px 24px}
@@ -101,11 +102,11 @@ dialog .actions{margin-top:12px}
 @media(max-width:560px){
  main{width:100%;padding:7px 0 12px}header{margin:0 13px 8px}nav{gap:7px}
  article{border-width:1px 0;border-radius:0}.brand svg{width:68px}
- #log{font-size:0;gap:0;padding:0 9px}.stat{font-size:0;gap:0}.stat b{font-size:16px;margin-left:4px}
+ .stat b{font-size:16px}
  #art{height:clamp(150px,44vw,208px);object-fit:cover;object-position:49% center}
  #content{padding:17px 16px 19px}#story{font-size:15.5px;line-height:1.8;margin:13px 0 16px}
  .choice{font-size:15px;gap:10px;padding:10px 11px}.choice b{width:24px;height:24px}
- .choice svg{width:12px}footer{padding:4px 14px;font-size:12px}.label{font-size:12px}
+ .choice svg{width:12px}.label{font-size:12px}
  .recap{font-size:13px;padding:7px 10px}.stations{padding:8px 10px}.stations span{width:12px}
  .intro .actions{gap:6px}.intro #story{font-size:16px}.primary,.secondary{padding:9px 12px;font-size:14px}
  #inner{padding:0 16px 20px}
@@ -132,21 +133,28 @@ dialog .actions{margin-top:12px}
  .changes em{font-size:12px;padding:1px 7px}
 }
 @media(max-width:850px){.tank,.brand span{display:none}nav{gap:8px}}
-@media(max-width:630px){
- #theme{gap:4px;padding:0 8px;font-size:13px}
- #theme svg{width:16px}
- nav{gap:5px}
- .stat{padding-right:2px}
+@media(max-width:690px){
+ header{grid-template-columns:auto 1fr;row-gap:8px}
+ #status{grid-area:1/2;text-align:right}
+ header nav{grid-area:2/1/3/3;justify-self:stretch;justify-content:space-between;gap:6px}
+ nav button{padding:0 8px;min-height:44px;gap:5px}
+ .stat{white-space:nowrap;gap:4px;padding:0}
 }
-@media(max-width:369px){
- #theme svg{display:none}
- .brand svg{width:58px}
- #log,#sound{width:35px;justify-content:center;padding:0}
- .stat b{margin-left:2px}
+@media(max-width:470px){
+ .preferences{grid-template-columns:repeat(2,1fr)}
+ #log{grid-column:1/-1}
+ #status,.stat{font-size:12px}
+ nav button{font-size:13px;padding:0 6px}
+ nav svg{width:16px}
+}
+@media(max-width:380px){
  header{margin-inline:9px}
+ .brand svg{width:58px}
+ nav button{min-width:44px;justify-content:center}
+ nav button svg{display:none}
 }
-@media(max-width:325px){.brand svg{width:49px}.stat svg{width:16px}nav{gap:4px}}
-/* Keep the illustrations in their original palette in both reading modes. */
+@media(max-width:319px){.stat svg{display:none}}
+
 :root[data-theme=day]{color-scheme:light;--paper:#282e40;--amber:#884209;--cyan:#1a6072;--line:#c4bdaf;--muted:#515e6b}
 [data-theme=day] body{background:radial-gradient(ellipse at 50% 0,#fdf9ef,transparent 76%),#ece5d7}
 [data-theme=day] article{background:#fffaf1;border-color:#c7bfaf;box-shadow:0 18px 52px #46372418}
@@ -169,7 +177,7 @@ dialog .actions{margin-top:12px}
 [data-theme=day] .gain{background:#d7efe4;color:#12533f}
 [data-theme=day] .cost{background:#f8dfd2;color:#8b321b}
 [data-theme=day] .recap{color:#264f5b;border-color:#418397;background:#e4eff0}
-[data-theme=day] footer,[data-theme=day] footer button,[data-theme=day] dialog p{color:#475468}
+[data-theme=day] dialog p{color:#475468}
 [data-theme=day] dialog,[data-theme=day] .top{background:#fffaf1;border-color:#b7ae9e}
 [data-theme=day] dialog input{background:#f7f4ed;border-color:#a29e94;color:#245563}
 [data-theme=day] dialog input::placeholder{color:#576375}
@@ -179,8 +187,6 @@ dialog .actions{margin-top:12px}
 }
 
 /* The training panel shares both reading palettes. */
-footer{justify-content:flex-start}
-#skills{margin-left:auto;font-weight:600;color:var(--amber);padding:0 8px}
 #training{color:var(--amber);border-color:var(--amber)}
 .wallet{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 0 4px;color:var(--cyan)}
 .wallet b{font:700 26px var(--mono);margin-left:5px;color:var(--amber)}
@@ -194,9 +200,6 @@ footer{justify-content:flex-start}
 .feedback{border-left:3px solid var(--cyan);color:var(--paper);padding:8px 12px;font-size:14px;margin:10px 0;background:#83b8c91a}
 [data-theme=day] .lesson button:enabled{color:var(--amber);border-color:var(--amber)}
 @media(max-width:560px){
- footer{flex-wrap:wrap;gap:1px 8px}
- #status{font-size:11px}
- #skills{padding:0}
  .lesson{grid-template-columns:21px 1fr auto;gap:1px 7px;padding:9px 0}
  .lesson svg{width:20px;height:20px;grid-row:1}
  .lesson-title{font-size:15px}
@@ -209,11 +212,6 @@ footer{justify-content:flex-start}
  .intro .actions{justify-content:flex-start}
  .intro .actions button{flex:1 0 auto;padding-inline:8px}
 }
-@media(max-width:398px){
- #status{width:100%}
- #skills{margin:0 auto 0 0}
-}
-
 /* The difficulty selector is part of the opening, never a new event. */
 #difficulty:not([hidden]){padding:15px 31px;display:flex;align-items:center;gap:24px;border-bottom:1px solid var(--line);background:#222738}
 .difficulty-title{display:grid;gap:3px}

@@ -56,12 +56,13 @@ function persist() {
   stored = save(data)
 }
 function sound() {
+  if (!$('sound')) return
   const label = data.mute ? '开启声音' : '静音'
   $('sound').title = label
   $('sound').setAttribute('aria-label', label)
   set(
     'sound',
-    svg('M2 7h4l5-4v14l-5-4H2Z ' + (data.mute ? 'M14 8l5 5m0-5-5 5' : 'M13.5 7q3 3 0 6m2-9q6 6 0 12')),
+    svg('M2 7h4l5-4v14l-5-4H2Z ' + (data.mute ? 'M14 8l5 5m0-5-5 5' : 'M13.5 7q3 3 0 6m2-9q6 6 0 12')) + label,
   )
 }
 const message = (g: State) =>
@@ -70,12 +71,13 @@ function theme() {
   const mode = data.day ? '夜间' : '日间'
   document.documentElement.dataset.theme = data.day ? 'day' : 'night'
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', data.day ? '#f4eddf' : '#171B29')
+  if (!$('theme')) return
   $('theme').title = '切换到' + mode + '模式'
   $('theme').setAttribute('aria-label', $('theme').title)
   const icon = data.day
     ? 'M16.8 12.5A7.4 7.4 0 0 1 7.5 3.2 7.4 7.4 0 1 0 16.8 12.5Z'
     : 'M14 10a4 4 0 1 1-8 0 4 4 0 1 1 8 0M10 1v3m0 12v3M1 10h3m12 0h3M3.5 3.5l2 2m9 9 2 2m0-13-2 2m-9 9-2 2'
-  set('theme', svg(icon) + '<span>' + mode + '</span>')
+  set('theme', svg(icon) + '<span>' + mode + '模式</span>')
 }
 function renderAction(a: Action, i: number) {
   const delta = preview(s, a)
@@ -149,6 +151,8 @@ function hud() {
   theme()
   sound()
   set('skills', svg('M10 2l2 5 6 1-4 4 1 6-5-3-5 3 1-6-4-4 6-1Z') + '专长 · ' + balance(data))
+  $('skills').title = '航迹余额 ' + balance(data) + ' · 查看专长'
+  $('skills').setAttribute('aria-label', '航迹与专长，可用航迹 ' + balance(data))
   $('fuel').classList.toggle('low', s.fuel < 2)
   set(
     'fuel',
@@ -173,9 +177,9 @@ function hud() {
   $('status').textContent =
     '第 ' +
     num(s.station) +
-    ' 站　·　' +
+    ' 站 · ' +
     num(s.history.length) +
-    ' 回合　·　' +
+    ' 回合 · ' +
     (stored ? '已自动保存' : '仅本页保存')
 }
 const intro = [
@@ -373,9 +377,10 @@ function modal(title: string, body: string) {
   window.clearTimeout(timer)
   set(
     'inner',
-    '<div class="top"><h2>' + title + '</h2><button id="close" aria-label="关闭">×</button></div>' + body,
+    '<div class="top"><h2 id="panel-title">' + title + '</h2><button id="close" aria-label="关闭">×</button></div>' + body,
   )
   if (!panel.open) panel.showModal()
+  $('close').focus({ preventScroll: true })
   panel.scrollTop = 0
   if (data.intro) document.querySelector<HTMLElement>('.progress div')!.style.animationPlayState = 'paused'
 }
@@ -575,8 +580,12 @@ function inspectLegacy() {
 function settings() {
   modal(
     '航程设置',
-    '<p>版本 ' +
-      '0.2.2' +
+    '<div class="preferences">' +
+      '<button id="theme" class="secondary"></button>' +
+      '<button id="sound" class="secondary"></button>' +
+      '<button id="log" class="secondary">' + svg('M4 3h13v14H4zm3 0v14m3-10h4m-4 4h4M2 7h3m-3 6h3') + '航行日志</button>' +
+      '</div><p>版本 ' +
+      '0.2.3' +
       '　·　种子 ' +
       s.seed +
       '　·　' +
@@ -598,6 +607,8 @@ function settings() {
       btn('random', '随机种子重开') +
       '</div><p id="err" role="alert"></p>',
   )
+  theme()
+  sound()
 }
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0]
 function start(seed: number) {
@@ -757,7 +768,7 @@ document.addEventListener('click', (e) => {
   }
 })
 document.addEventListener('keydown', (e) => {
-  if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && /^[a-d]$/i.test(e.key) && !panel.open)
+  if (!e.isComposing && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && /^[a-d]$/i.test(e.key) && !panel.open)
     choose(e.key.toUpperCase())
 })
 show()
