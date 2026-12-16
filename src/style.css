@@ -331,3 +331,44 @@ dialog .entry .row{flex-wrap:wrap}
 [data-theme=day] #content>.verdict.miss{color:#983819}
 @media(max-width:400px){#content>.verdict{gap:10px;padding:10px}.verdict svg{width:36px;height:36px}}
 @media(prefers-reduced-motion:reduce){.rolling svg{animation:none}}
+
+/* Voyage report: the artwork keeps its own night palette in either theme. */
+#content.finished{padding:0}
+.report{--accent:#ffce8d;--edge:#564653;background:#1d2032;color:#f5e8d6}
+.report.adrift{--accent:#a3dfeb;--edge:#394c64;background:#162337}
+.vista{position:relative;isolation:isolate;overflow:hidden}
+#finale{width:100%;height:auto}
+.vista:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0e1525ef,#10192ba6 31%,transparent 62%),linear-gradient(transparent 83%,#10172891)}
+.dispatch{position:absolute;z-index:1;top:50%;transform:translateY(-50%);left:6%;color:var(--accent);line-height:1.5}
+.dispatch div{display:flex;align-items:center;gap:12px;font:bold clamp(12px,1.6vw,17px) var(--mono);letter-spacing:.13em}
+.dispatch div:before{content:"";width:1.25em;height:.7em;background:repeating-linear-gradient(90deg,currentColor 0 20%,transparent 20% 40%)}
+.dispatch h1{margin:.19em 0 .2em;font-size:clamp(32px,6vw,65px);color:#fff3de;letter-spacing:.09em;line-height:1.26;text-shadow:0 3px #151d30}
+.adrift h1{color:#e1f4fa}
+.dispatch p{font-size:clamp(14px,2vw,20px);letter-spacing:.04em}
+.report dl{margin:0;display:grid;grid-template-columns:repeat(4,1fr);padding:21px 0 18px;text-align:center;line-height:1.25;border-top:1px solid var(--edge)}
+.report dl div+div{border-left:1px solid var(--edge)}
+.report dt,.totals{font-size:14px;color:#c0cbd9;letter-spacing:.05em}
+.report dd{font:700 clamp(23px,3.2vw,32px)/1.15 var(--mono);margin:6px 0 0}
+.report dl div:first-child dd{font:600 clamp(19px,2.6vw,25px)/1.47 system-ui}
+.report dl div:last-child dd{color:var(--accent)}
+.totals{margin:0 5%;display:flex;flex-wrap:wrap;justify-content:space-between;border-top:1px dashed var(--edge);padding:11px 0;gap:4px}
+.totals span:last-child{margin-left:auto;color:var(--accent)}
+.epilogue{padding:22px 32px 26px}
+.epilogue h2{font-size:19px;letter-spacing:.06em}
+.epilogue .actions #new{margin-left:auto}
+.epilogue .verdict.miss{color:#ffa386}
+[data-theme=day] .epilogue .verdict.miss{color:#983819}
+@media(max-width:630px){
+  #finale{height:clamp(177px,50vw,235px);width:100%;object-fit:cover;object-position:79% center}
+  .dispatch{left:5%}
+  .dispatch div{gap:6px;letter-spacing:.05em}
+  .dispatch h1{font-size:clamp(27px,7.4vw,41px);margin:.32em 0}
+  .dispatch p{font-size:clamp(12px,3.3vw,16px);letter-spacing:0}
+  .vista:after{background:linear-gradient(90deg,#0e1525ee,#10192bc9 29%,transparent 65%)}
+  .report dl{padding:15px 0 13px}
+  .report dt,.totals{font-size:12px;letter-spacing:0}
+  .epilogue{padding:17px 16px}
+  .epilogue h2{font-size:17px}
+  .epilogue .actions{gap:6px}
+  .epilogue .actions button{flex:auto;padding-inline:5px;font-size:14px}
+}
