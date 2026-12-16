@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+game="$(dirname "$(readlink -f "$0")")/../share/return-2127/index.html"
+for app in chromium chromium-browser google-chrome-stable google-chrome microsoft-edge; do
+  if command -v "$app" >/dev/null; then
+    exec "$app" "--app=file://$(readlink -f "$game")"
+  fi
+done
+exec xdg-open "$game"
