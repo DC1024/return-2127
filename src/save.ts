@@ -1,6 +1,6 @@
 import { replay as decodeOld } from './legacy/rules.ts'
 import { code, fresh, replay } from './rules.ts'
-import { version, getSkills, skills, price, learned } from './model.ts'
+import { version, priorVersion, getSkills, skills, price, learned } from './model.ts'
 import type { State } from './model.ts'
 
 export type Save = {
@@ -73,7 +73,8 @@ export function importOnce(s: Save, text: string) {
 }
 
 function restore(raw: Record<string, unknown>): Save {
-  if (raw.version !== version || typeof raw.code !== 'string') throw Error()
+  if ((raw.version !== version && raw.version !== priorVersion) ||
+      typeof raw.code !== 'string' || !raw.code.startsWith(raw.version + '/')) throw Error()
   const game = replay(raw.code)
   const owned = raw.owned
   if (
@@ -103,6 +104,8 @@ export function read(): Save {
   try {
     lastWritten = localStorage.getItem(name)
     if (lastWritten !== null) return restore(JSON.parse(lastWritten))
+    const prior = localStorage.getItem('return2127.' + priorVersion)
+    if (prior !== null) return restore(JSON.parse(prior))
     for (const key of ['return2127.0.1.4', 'return2127.0.1.3', 'return2126.0.1.2', previous]) {
       const value = localStorage.getItem(key)
       if (!value) continue

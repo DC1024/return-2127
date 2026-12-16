@@ -1,5 +1,6 @@
 import {
   version,
+  priorVersion,
   levels,
   getSkills,
   learned,
@@ -211,16 +212,27 @@ export function depart(s: State) {
   return apply(s, legAction(s), '-')
 }
 export function step(s: State, key: string) {
-  const a = options(s)['ABCD'.indexOf(key)]
+  return resolve(s, key, false)
+}
+function resolve(s: State, key: string, historical: boolean) {
+  const actions = historical && s.id === 'SOS' && !s.end && !awaitingDeparture(s)
+    ? card(s, true).options.filter((a) => a.skill === undefined || learned(s.mask, a.skill))
+    : options(s)
+  const a = actions['ABCD'.indexOf(key)]
   if (!a || key.length !== 1) throw Error('无效选择')
   return apply(s, a, key)
 }
-export const code = (s: State) => [version, s.seed, s.start, s.mask, s.difficulty, s.sequence].join('/')
+// A tilde marks the exact upgrade boundary. Only the recorded prefix may use old SOS outcomes.
+export function code(s: State) {
+  const n = s.legacySteps || 0
+  const inputs = n ? s.sequence.slice(0, n) + '~' + s.sequence.slice(n) : s.sequence
+  return [version, s.seed, s.start, s.mask, s.difficulty, inputs].join('/')
+}
 export function replay(raw: string) {
   const fields = raw.trim().split('/')
   const [v, seed, start, mask, d, seq] = fields
   if (
-    v !== version ||
+    (v !== version && v !== priorVersion) ||
     fields.length !== 6 ||
     !/^\d{1,10}$/.test(seed) ||
     +seed > 4294967295 ||
@@ -228,11 +240,15 @@ export function replay(raw: string) {
     !/^[0-7]$/.test(mask) ||
     +start < getSkills(+mask).length ||
     !/^[012]$/.test(d) ||
-    !/^[-ABCD]{0,128}$/.test(seq)
+    seq.length > 129 || !/^(?:[-ABCD]+~)?[-ABCD]*$/.test(seq) ||
+    (v === priorVersion && seq.includes('~')) || seq.replace('~', '').length > 128
   )
     throw Error('复盘版本或数据不符')
   let s = fresh(+seed, +start, +mask, +d as Difficulty)
-  for (const k of seq) s = k === '-' ? depart(s) : step(s, k)
+  const boundary = v === priorVersion ? seq.length : seq.indexOf('~')
+  for (const k of seq.replace('~', ''))
+    s = k === '-' ? depart(s) : resolve(s, k, s.sequence.length < boundary)
+  if (boundary > 0) s.legacySteps = boundary
   return s
 }
 export function ending(s: State) {

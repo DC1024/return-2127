@@ -1,4 +1,5 @@
-export const version = '0.2.0'
+export const version = '0.2.2'
+export const priorVersion = '0.2.0' // shared by 0.2.0 and 0.2.1
 export const levels = [
   { name: '轻松', fuel: 5, credits: 3, job: 1, coil: 2, repair: 3 },
   { name: '标准', fuel: 4, credits: 2, job: 0, coil: 1, repair: 2 },
@@ -78,6 +79,7 @@ export type State = {
   queue: Follow[]
   count: number
   sequence: string
+  legacySteps?: number // only completed inputs before an upgrade
   threat: number
   errors: number
   pendingLeg: boolean
