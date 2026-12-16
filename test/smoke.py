@@ -212,13 +212,15 @@ with sync_playwright() as pw:
             p.goto(url,timeout=90000)
             if not skill:
                 if p.locator('#skip').count(): p.click('#skip')
-                assert '100%' in p.inner_text('[data-key=B]')
+                assert '100%' not in p.inner_text('[data-key=B]')
+                assert p.is_visible('#energy svg')
                 p.keyboard.press('b')
                 p.click('#depart')
                 p.keyboard.press('a')
             target='[data-key=D]' if skill else '[data-key=C]'
             label=p.inner_text(target)
             assert ('95% · d20 ≥ 2' if skill else '80% · d20 ≥ 5') in label,label
+            assert '失败无收益' not in label
             if skill: assert '（航港调度解锁）' in label
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
             before=int(p.inner_text('#energy b'))
