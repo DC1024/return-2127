@@ -1,0 +1,167 @@
+name: Test, deploy and package 2127
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish_pages:
+        type: boolean
+        description: Also redeploy Pages from main
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check source and match the published HTML byte for byte
+        run: |
+          npm ci
+          npm run check
+          npm run build
+          version=$(node -p 'require("./package.json").version')
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          cmp "2127-v$version.html" docs/index.html
+          sha256sum docs/index.html
+      - name: Deterministic pool, replay, resource and save regressions
+        run: npm test
+      - name: Chromium and WebKit, keyboard and touch
+        run: |
+          pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium webkit
+          npm run smoke
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: return-2127-web
+          path: docs/index.html
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish_pages)
+        with:
+          path: docs
+
+  pages:
+    needs: check
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish_pages)
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  desktop:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Windows x64 portable app and Linux deb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64
+          bash platforms/desktop.sh
+          pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          bash test/linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: return-2127-windows
+          path: dist/return-2127-windows-x64.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: return-2127-linux
+          path: dist/return-2127-linux.deb
+          if-no-files-found: error
+
+  windows-launch:
+    needs: desktop
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: return-2127-windows
+      - name: Check Windows files and launch Edge app window
+        shell: pwsh
+        run: |
+          Expand-Archive -Path return-2127-windows-x64.zip -DestinationPath app
+          if (-not (Test-Path app/index.html)) {throw "Missing game"}
+          $proc = Start-Process -FilePath .\app\Return2127.exe -PassThru
+          if (-not $proc.WaitForExit(30000) -or $proc.ExitCode -ne 0) {throw "Launcher failed"}
+          Start-Sleep -Seconds 5
+          if (-not (Get-Process -Name msedge -ErrorAction SilentlyContinue)) {throw "Edge not running"}
+
+  android:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build and verify a test-signed APK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
+          bash platforms/android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: return-2127-android-test
+          path: dist/return-2127-android-test.apk
+          if-no-files-found: error
+
+  apple:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [macos, ios-simulator]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash platforms/apple/build.sh "${{ matrix.target }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: return-2127-${{ matrix.target }}
+          path: dist/*.zip
+          if-no-files-found: error
