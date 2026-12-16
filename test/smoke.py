@@ -182,7 +182,7 @@ with sync_playwright() as pw:
             assert p.inner_text('#sound')=='开启声音'
             hit('#log')
             assert p.inner_text('#panel-title')=='航行日志'
-            assert p.input_value('#code').startswith('0.3.0/') and p.input_value('#code').endswith('/B-')
+            assert p.input_value('#code').startswith('0.3.1/') and p.input_value('#code').endswith('/B-')
             assert p.locator('.entry').count()>=1
             guard()
             escape()

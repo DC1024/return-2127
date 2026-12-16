@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {
   fresh,
+  encounter,
+  ending,
   options,
   step,
   depart,
@@ -13,7 +15,7 @@ import {
   percent,
 } from '../src/journey.ts'
 import * as old from '../src/rules.ts'
-import { has, skills, shipment, dream, port } from '../src/model.ts'
+import { has, reachable, skills, shipment, dream, port } from '../src/model.ts'
 import { d20, supplied, rate } from '../src/chance.ts'
 import { book } from '../src/text.ts'
 const seen = new Set(),
@@ -175,4 +177,61 @@ for (const raw of [
   const n = step(s, 'C')
   assert.deepEqual(n, replay(code(n)))
 }
-console.log('PASS v0.3.0 rules, coverage and mixed saves')
+console.log('PASS rules, coverage and mixed saves')
+
+// Exercise current rules as well as the archived v0.3.0 witnesses above.
+for (const [d, seqs] of [
+  ['A-CAB-AAC-CAB-RBB--BA-CC-AA', 'B-AAAA-ABA-BBB-CRB-ABA-AB-B-BB', 'C-AAB-BCB-AAA-BCB-B-BR-CC-AA'],
+  ['A-CB-AAA-BA-RBB--CA-CC-AA', 'B-BABA-CAA-CBB-CAC--AA-CB-AC', 'C-AB-ABA-BB-ACB-AA-CA-C-BAC'],
+  ['A-CB-AAC-BC-BCC--RB-CC-AA', 'B-ACBA-ACB-BA-BCC-AC-BR--BA', 'C-AB-BCR-BC-CCB--AC-CC-AA'],
+].entries())
+  for (const seq of seqs) assert.equal(replay('0.3.1/2127001/0/0/' + d + '/' + seq).end, 'earth')
+
+const start = '0.3.1/2127001/0/0/1/B-'
+const lobby = replay(start)
+assert(!reachable(lobby, 'res') && !lobby.people.includes('res'))
+for (const [k, proof, label, suffix, detail] of [
+  ['A', 'transferPass', '护送名单', 'C-BCR-A-AA-C-AB', '护送名单'],
+  ['B', 'callSign', '呼号回电', 'C-ARC-A-BA-C-AC', '尾码'],
+  ['C', 'dispatchStub', '压印', 'A-BCC--BC-BB-AC', '两道压印'],
+]) {
+  const choice = step(lobby, k)
+  assert(has(choice, proof) && !has(choice, 'help'))
+  assert.equal(reachable(choice, 'res'), k !== 'C')
+  assert.equal(choice.route, k === 'A' ? 'res' : null)
+  assert.equal(choice.stamina, k === 'A' ? 5 : 6)
+  const atDock = replay(start + k + 'ABA-CAA-B')
+  assert.equal(atDock.id, 'EXL-03')
+  assert.equal(atDock.route, 'frt')
+  assert.equal(atDock.station, 3)
+  const msg = encounter(atDock)
+  assert(msg.body.includes('全部改靠西港'))
+  assert(msg.options['ABC'.indexOf(k)].text.includes(label))
+  assert.equal(msg.body.includes('你给的那张转运表'), k === 'A')
+  assert.equal(msg.body.includes('苔灯四'), k === 'B')
+  assert.equal(msg.face === 'radio', k === 'C')
+  assert.equal(encounter({ ...atDock, contacts: [] }).face, 'radio')
+  const next = step(atDock, k)
+  assert.equal(next.fuel, atDock.fuel)
+  const earth = replay(code(next) + suffix)
+  assert.equal(earth.end, 'earth')
+  assert(ending(earth).includes(detail) && ending(earth).includes('封条还在'))
+  assert(!earth.history.some(x => ['EXL-04','EXL-08'].includes(x.id)))
+  if (k === 'C') {
+    assert(!reachable(earth, 'res') && !ending(earth).includes('弥禾'))
+    assert(!earth.history.some(x => x.id === 'EXL-05'))
+  }
+  const reset = fresh(earth.seed, earth.traces, 1)
+  const before = JSON.stringify(reset)
+  replay(code(earth))
+  assert.equal(JSON.stringify(reset), before)
+  assert.equal(reset.traces, earth.traces)
+  assert.equal(reset.mask, 1)
+  assert.deepEqual([reset.flags, reset.people, reset.contacts, reset.queue], [[],[],[],[]])
+}
+const classic = replay('0.3.0/2127001/0/0/1/B-CA')
+assert(reachable(classic,'res') && has(classic,'avoid'))
+assert.equal(code(classic), '0.3.0/2127001/0/0/1/B-CA')
+assert(!reachable(replay(start + 'CA'), 'res'))
+assert.throws(() => replay(start + 'A!C'))
+console.log('PASS mihe routes, contact gating, Earth callbacks, fresh run isolation and v0.3.0 history')
