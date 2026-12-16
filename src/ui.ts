@@ -58,7 +58,7 @@ function persist() {
 function sound() {
   if (!$('sound')) return
   const label = data.mute ? '开启声音' : '静音'
-  $('sound').title = label
+  $('sound').title = label + ' · 背景音乐《2127: Return Flight》'
   $('sound').setAttribute('aria-label', label)
   set(
     'sound',
@@ -582,10 +582,10 @@ function settings() {
     '航程设置',
     '<div class="preferences">' +
       '<button id="theme" class="secondary"></button>' +
-      '<button id="sound" class="secondary"></button>' +
+      '<button id="sound" class="secondary" aria-description="背景音乐《2127: Return Flight》"></button>' +
       '<button id="log" class="secondary">' + svg('M4 3h13v14H4zm3 0v14m3-10h4m-4 4h4M2 7h3m-3 6h3') + '航行日志</button>' +
       '</div><p>版本 ' +
-      '0.2.3' +
+      '0.2.4' +
       '　·　种子 ' +
       s.seed +
       '　·　' +
