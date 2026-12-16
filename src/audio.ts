@@ -21,7 +21,15 @@ export async function finish(home: boolean) {
     if (!enabled || current !== generation) return
     const source = c.createBufferSource(), gain = c.createGain()
     source.buffer = buffer
-    gain.gain.value = 0.32
+    const start = c.currentTime
+    if (home) {
+      const level = 0.32 * 0.85
+      const rise = Float32Array.from({ length: 65 }, (_, i) =>
+        level * (1 - Math.cos(Math.PI * i / 64)) / 2)
+      gain.gain.value = 0
+      gain.gain.setValueCurveAtTime(rise, start, 0.14)
+      gain.gain.setValueCurveAtTime(rise.slice().reverse(), start + buffer.duration - 0.45, 0.45)
+    } else gain.gain.value = 0.32
     source.connect(gain).connect(c.destination)
     source.onended = () => {
       if (source === cue) cue = undefined
@@ -29,7 +37,7 @@ export async function finish(home: boolean) {
       gain.disconnect()
     }
     cue = source
-    source.start()
+    source.start(home ? start : 0)
   } catch (error) { console.warn('结局音效无法播放', error) }
 }
 
