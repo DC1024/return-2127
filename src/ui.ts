@@ -39,7 +39,8 @@ import {
 } from './journey.ts'
 import { book } from './text.ts'
 import { rate } from './chance.ts'
-import { read, save, balance, purchase, migrate, canImport, importOnce } from './save.ts'
+import { harbor } from './terminal.ts'
+import { active, read, save, balance, purchase, migrate, canImport, importOnce } from './save.ts'
 import { panorama, portrait } from './art.ts'
 import { chime, unlock, finish, cancelCue } from './audio.ts'
 
@@ -155,43 +156,49 @@ function renderAction(a: Action, i: number) {
     '</button>'
   )
 }
-const canChooseLevel = () => !s.history.length && !data.fixed
-function difficultyPanel() {
-  const open = canChooseLevel()
-  $('difficulty').hidden = !open
-  $('level').hidden = open
-  $('level').textContent = levels[s.difficulty].name
-  if (!open) {
-    set('difficulty', '')
-    return
+const difficultyNames = ['简单', '普通', '困难']
+let nextDifficulty: Difficulty = s.difficulty
+let onHome = true
+let drawn = false
+function menu() {
+  window.clearTimeout(timer)
+  onHome = true
+  $('flight').hidden = true
+  $('landing').hidden = false
+  theme()
+  if (!drawn) {
+    harbor($('hangar') as HTMLCanvasElement)
+    drawn = true
   }
-  set(
-    'difficulty',
-    '<div class="difficulty-title"><b>航程难度</b><span>首次选择后锁定</span></div><div class="modes" role="group" aria-label="航程难度">' +
-      levels
-        .map(
-          (level, i) =>
-            '<button data-mode="' +
-            i +
-            '" aria-pressed="' +
-            (s.difficulty === i) +
-            '"><strong>' +
-            level.name +
-            '</strong><span>燃料 ' +
-            level.fuel +
-            ' · 信用点 ' +
-            level.credits +
-            '<br>补给机会 ' +
-            rate[i] +
-            '%' +
-            '</span></button>',
-        )
-        .join('') +
-      '</div>',
-  )
+  const inProgress = active(data)
+  const resume = $('resume') as HTMLButtonElement
+  resume.disabled = !inProgress
+  set('checkpoint', inProgress
+    ? '<span>第 ' + s.station + ' 站</span><i aria-hidden="true"></i><span>' + difficultyNames[s.difficulty] + '</span>'
+    : '<small>暂无进行中的航程</small>')
+  $('hint').textContent = inProgress ? '航程进行中，专长仅可查看' : '专长仅在开航前分配'
+  document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(button => {
+    const index = Number(button.dataset.mode)
+    button.setAttribute('aria-pressed', String(index === nextDifficulty))
+    button.title = '新航程 · 燃料 ' + levels[index].fuel + ' · 信用点 ' + levels[index].credits + ' · 补给机会 ' + rate[index] + '%'
+  })
+}
+function enter() {
+  onHome = false
+  $('landing').hidden = true
+  $('flight').hidden = false
+  if (panel.open) panel.close()
+  show()
+  window.scrollTo(0, 0)
+}
+function home() {
+  if (panel.open) panel.close()
+  menu()
+  window.scrollTo(0, 0)
+  $(active(data) ? 'resume' : 'begin').focus({preventScroll:true})
 }
 function hud() {
-  difficultyPanel()
+  $('level').textContent = difficultyNames[s.difficulty]
   theme()
   sound()
   set('skills', svg('M10 2l2 5 6 1-4 4 1 6-5-3-5 3 1-6-4-4 6-1Z') + '专长 · ' + balance(data))
@@ -299,6 +306,7 @@ function verdict() {
 }
 let dreamFrame = -1
 function show() {
+  if (onHome) return
   window.clearTimeout(timer)
   persist()
   hud()
@@ -385,7 +393,7 @@ function show() {
         '</div><div class="actions">' +
         btn('training', '学习专长') +
         btn('review', '回看航程') +
-        btn('new', '下一次航行', true) +
+        btn('new', '返回首页', true) +
         '</div>',
       prev,
     )
@@ -410,7 +418,7 @@ function advance() {
   show()
 }
 function choose(key: string) {
-  if (rolling || dreamFrame >= 0 || data.intro || s.end || panel.open) return
+  if (onHome || rolling || dreamFrame >= 0 || data.intro || s.end || panel.open) return
   const action = key === 'R' ? rest(s) : options(s)['ABCD'.indexOf(key)]
   if (!action || !preview(s, action)) return
   s = step(s, key)
@@ -452,10 +460,10 @@ function modal(title: string, body: string) {
   if (!panel.open) panel.showModal()
   $('close').focus({ preventScroll: true })
   panel.scrollTop = 0
-  if (data.intro) document.querySelector<HTMLElement>('.progress div')!.style.animationPlayState = 'paused'
+  if (!onHome && data.intro) document.querySelector<HTMLElement>('.progress div')!.style.animationPlayState = 'paused'
 }
 panel.onclose = () => {
-  if (data.intro || dreamFrame >= 0) show()
+  if (!onHome && (data.intro || dreamFrame >= 0)) show()
 }
 function log(g: State, review = false) {
   const known = g.people
@@ -509,7 +517,7 @@ function log(g: State, review = false) {
     '<div class="row"><b>' +
       message(g) +
       '</b>' +
-      levels[g.difficulty].name +
+      difficultyNames[g.difficulty] +
       '　·　种子 ' +
       g.seed +
       '　·　' +
@@ -544,17 +552,15 @@ const icons = [
 ]
 function training(notice = '') {
   const available = balance(data)
-  const ready = !s.history.length
+  const locked = active(data)
   const learnedList = getSkills(data.owned)
-  const timing = ready
-    ? '首次选择前学会的专长，本局就能用。'
-    : s.end
-      ? '从下一局起生效。'
-      : '本局专长已固定。现在学习，下局生效。'
+  const timing = locked
+    ? '航程进行中，专长仅可查看。本局已锁定：' + (getSkills(s.mask).join('、') || '无') + '。'
+    : '开始游戏后锁定本局专长。'
   const rows = skills
     .map((skill, i) => {
       const owned = learned(data.owned, i)
-      const disabled = owned || available < price
+      const disabled = locked || owned || available < price
       return (
         '<section class="lesson' +
         (owned ? ' known' : '') +
@@ -574,9 +580,9 @@ function training(notice = '') {
         ' aria-label="' +
         skill +
         '，' +
-        (owned ? '已学' : disabled ? '余额不足' : '花费 ' + price + ' 航迹学习') +
+        (owned ? '已学' : locked ? '航行中只读' : disabled ? '余额不足' : '花费 ' + price + ' 航迹学习') +
         '">' +
-        (owned ? '✓ 已学' : disabled ? '余额不足' : '学习 · ' + price + ' 航迹') +
+        (owned ? '✓ 已学' : locked ? '航行中只读' : disabled ? '余额不足' : '学习 · ' + price + ' 航迹') +
         '</button></section>'
       )
     })
@@ -605,7 +611,7 @@ function training(notice = '') {
         ? '<p id="err">当前只能在本页保留进度。请检查浏览器存储权限，或确认其他标签页没有改写存档。</p>'
         : '') +
       '<div class="actions">' +
-      btn('back', available && learnedList.length < 3 ? '先留着' : '返回航程', true) +
+      btn('back', onHome ? '返回首页' : '返回航程', true) +
       (canImport(data) ? btn('transfer', '迁移旧档') : '') +
       '</div>',
   )
@@ -615,7 +621,7 @@ function transfer() {
   modal(
     '迁移旧版成长',
     '<p>打开 v0.1.1 至 v0.1.4 当前航程的「航行日志」，复制复盘码并粘贴到这里。请使用最新一局的记录。</p>' +
-      '<p>只在新版第一次选择前迁移，只迁移航迹和专长，从 2127 年重新出发。旧版复盘码只记录开局专长，之后购买的专长可用折回的余额重新学习。</p>' +
+      '<p>只在新版开航前迁移，只迁移航迹和专长，从 2127 年重新出发。旧版复盘码只记录开局专长，之后购买的专长可用折回的余额重新学习。</p>' +
       '<input id="legacy" aria-label="旧版复盘码" placeholder="0.1.3/…"><div id="estimate"></div>' +
       '<div class="actions">' +
       btn('inspect', '核对旧档', true) +
@@ -668,10 +674,11 @@ function settings() {
       '　·　种子 ' +
       s.seed +
       '　·　' +
-      levels[s.difficulty].name +
+      difficultyNames[s.difficulty] +
       '　·　可用航迹 ' +
       balance(data) +
-      '</p><p>首选前可切换难度。轻松、标准、艰难的随机补给机会分别为 75%、50%、25%。每站只判一次，深空不能买油。已约定的工钱、凭证与人情另算。</p><p>体力上限 6。抵达第 2、3、5、7 站恢复 1。剩余不超过 2 点时可按 R 放弃普通机会，休息恢复 3 点。</p><p>掷出点数达到门槛即成功。失败仍扣标明的付出。必成行动不掷骰，执行成功也可能有代价。</p><p>每次抵达或中断后获得 1 点航迹。每项专长花费 1 点，可自由选择学习顺序。</p><div class="actions">' +
+      '</p><p>首页难度只用于新航程。简单、普通、困难的随机补给机会分别为 75%、50%、25%。每站只判一次，深空不能买油。已约定的工钱、凭证与人情另算。</p><p>体力上限 6。抵达第 2、3、5、7 站恢复 1。剩余不超过 2 点时可按 R 放弃普通机会，休息恢复 3 点。</p><p>掷出点数达到门槛即成功。失败仍扣标明的付出。必成行动不掷骰，执行成功也可能有代价。</p><p>每次抵达或中断后获得 1 点航迹。每项专长花费 1 点，仅在开航前学习。</p><div class="actions">' +
+      (!onHome ? btn('toMenu', '返回首页') : s.end ? btn('result', '查看结局') : '') +
       btn('manage', '航迹与专长') +
       (canImport(data) ? btn('transfer', '迁移旧档') : '') +
       '</div>' +
@@ -694,24 +701,25 @@ function start(seed: number) {
   cancelCue()
   frame = 0
   dreamFrame = -1
-  data.fixed = false
-  s = fresh(seed, s.traces, data.owned)
+  data.started = true
+  s = fresh(seed, s.traces, data.owned, nextDifficulty)
   data.intro = true
-  if (panel.open) panel.close()
-  show()
-  window.scrollTo(0, 0)
+  enter()
 }
 function confirmStart(seed: number) {
   modal(
-    '重新出发',
-    '<p>用种子 ' +
+    active(data) ? '替换当前航程？' : '重新出发',
+    (active(data) ? '<p>第 ' + s.station + ' 站 · ' + difficultyNames[s.difficulty] + ' 的进度将被覆盖，无法继续。航迹和已学专长保留。</p>' : '') +
+    '<p>新航程 · ' + difficultyNames[nextDifficulty] + ' · 种子 ' +
       seed +
-      ' 从撤离舱重新开始？当前航程将被替换。</p><div class="actions">' +
+      '。开始后难度和专长立即锁定。</p><div class="actions">' +
       btn('back', '取消') +
       btn('confirm', '确认重开', true) +
       '</div>',
   )
-  $('confirm').onclick = () => start(seed)
+  $('confirm').onclick = (event) => {
+    if (panel.open && event.detail <= 1) start(seed)
+  }
 }
 // A single double-click may land on two different DOM buttons after repaint.
 // Use the browser's click count, not a timer that would swallow distinct actions.
@@ -729,7 +737,7 @@ document.addEventListener('click', (e) => {
   committedClick =
     !!button.dataset.key ||
     !!button.dataset.learn ||
-    ['skip', 'advance', 'depart', 'new', 'confirm', 'import'].includes(button.id)
+    ['begin', 'resume', 'skip', 'advance', 'depart', 'new', 'confirm', 'import'].includes(button.id)
   if (e.isTrusted && (button.id === 'sound' ? data.mute : !data.mute)) unlock()
   if (button.dataset.key) {
     choose(button.dataset.key)
@@ -743,11 +751,9 @@ document.addEventListener('click', (e) => {
   chime(button.id === 'advance' ? 'tape' : 'tap', data.mute)
   if (button.dataset.mode !== undefined) {
     const mode = Number(button.dataset.mode) as Difficulty
-    if (canChooseLevel() && !panel.open && levels[mode]) {
-      s = fresh(s.seed, s.start, s.mask, mode)
-      persist()
-      hud()
-      document.querySelector<HTMLButtonElement>('[data-mode="' + mode + '"]')?.focus({ preventScroll: true })
+    if (onHome && !panel.open && levels[mode]) {
+      nextDifficulty = mode
+      menu()
     }
     return
   }
@@ -755,16 +761,30 @@ document.addEventListener('click', (e) => {
     const index = Number(button.dataset.learn)
     if (purchase(data, index)) {
       s = data.game
-      if (s.end) show()
-      else {
-        persist()
-        hud()
-      }
+      if (onHome) persist()
+      else show()
       training('已学会「' + skills[index] + '」，花费 ' + price + ' 点航迹。')
     }
     return
   }
   switch (button.id) {
+    case 'begin':
+      if (onHome) {
+        if (active(data)) confirmStart(random())
+        else start(s.end ? random() : s.seed)
+      }
+      break
+    case 'resume':
+      if (onHome && active(data)) enter()
+      break
+    case 'result':
+      if (s.end) enter()
+      break
+    case 'home':
+    case 'toMenu':
+      home()
+      break
+    case 'lessons':
     case 'skills':
     case 'training':
     case 'manage':
@@ -781,7 +801,9 @@ document.addEventListener('click', (e) => {
         importOnce(data, transferCode)
         transferCode = ''
         s = data.game
-        show()
+        persist()
+        if (onHome) menu()
+        else show()
         training('成长已迁入，新版将从头启程。原文件与存档保持不变。')
       }
       break
@@ -813,11 +835,12 @@ document.addEventListener('click', (e) => {
     case 'log':
       log(s)
       break
+    case 'preferences':
     case 'settings':
       settings()
       break
     case 'new':
-      start(random())
+      home()
       break
     case 'close':
     case 'back':
@@ -831,7 +854,7 @@ document.addEventListener('click', (e) => {
         $('err').textContent = ($('replay') as HTMLInputElement).value.trim().startsWith('0.1.0/')
           ? '这是 v0.1.0 的复盘码，请在旧版中查看。'
           : ($('replay') as HTMLInputElement).value.trim().startsWith('0.1.1/')
-            ? '这是 v0.1.1 的复盘码。请在原版回看，或在首次选择前使用「迁移旧档」。'
+            ? '这是 v0.1.1 的复盘码。请在原版回看，或在开航前使用「迁移旧档」。'
             : '无法回放。请检查复盘码，旧版航程请用原版回看。'
       }
       break
@@ -850,6 +873,7 @@ document.addEventListener('click', (e) => {
 })
 document.addEventListener('keydown', (e) => {
   if (
+    !onHome &&
     !e.isComposing &&
     !e.repeat &&
     !e.ctrlKey &&
@@ -863,4 +887,4 @@ document.addEventListener('keydown', (e) => {
       choose(e.key.toUpperCase())
     }
 })
-show()
+menu()
