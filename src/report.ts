@@ -1,9 +1,9 @@
-import { levels, places } from './model.ts'
+import { places } from './model.ts'
 import type { State } from './model.ts'
 
 // Use the recorded stops, including arrivals with no event. A shortcut can
 // advance the station index by more than one. Station zero is the origin.
-export function report(s: State, balance: number, rollLine: RegExp) {
+export function report(s: State, balance: number, rollLine: RegExp, difficulty: string) {
   const stops = new Set<number>()
   let hits = 0, misses = 0
   for (const h of s.history) {
@@ -26,7 +26,7 @@ export function report(s: State, balance: number, rollLine: RegExp) {
     '<div class="vista"><canvas id="finale" width="320" height="108" aria-hidden="true"></canvas>' +
     '<div class="dispatch"><div>航程战报　/　2127</div><h1>' + headline +
     '</h1><p>' + places[s.station] + ' · ' + reason + '</p></div></div>' +
-    '<dl>' + stat('难度', levels[s.difficulty].name) + stat('到访站数', stops.size) +
+    '<dl>' + stat('难度', difficulty) + stat('到访站数', stops.size) +
     stat('完成事件', s.history.length) + stat('本局航迹', '+' + (s.traces - s.start)) +
     '</dl><div class="totals">' + dice + '<span>可用航迹 ' + balance + '</span></div></section>'
 }
