@@ -1,3 +1,4 @@
+import { starlight } from './starlight.ts'
 import { report, paintReport } from './report.ts'
 import {
   levels,
@@ -48,6 +49,7 @@ import { chime, unlock, finish, cancelCue } from './audio.ts'
 const $ = (id: string) => document.getElementById(id)!
 const panel = $('panel') as HTMLDialogElement
 const data = read()
+const sky = starlight()
 let s = data.game,
   frame = 0,
   timer = 0,
@@ -80,7 +82,8 @@ const message = (g: State) =>
   g.end === 'earth' ? '抵达地球' : g.end === 'lost' ? '航程中断' : places[g.station]
 function theme() {
   const mode = data.day ? '夜间' : '日间'
-  document.documentElement.dataset.theme = data.day ? 'day' : 'night'
+  const themeName = data.day ? 'day' : 'night'
+  if (document.documentElement.dataset.theme !== themeName) document.documentElement.dataset.theme = themeName
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', data.day ? '#f4eddf' : '#171B29')
   if (!$('theme')) return
   $('theme').title = '切换到' + mode + '模式'
@@ -164,6 +167,7 @@ let drawn = false
 function menu() {
   window.clearTimeout(timer)
   onHome = true
+  sky(true)
   $('flight').hidden = true
   $('landing').hidden = false
   theme()
@@ -186,6 +190,7 @@ function menu() {
 }
 function enter() {
   onHome = false
+  sky(false)
   $('landing').hidden = true
   $('flight').hidden = false
   if (panel.open) panel.close()
@@ -420,10 +425,17 @@ function choose(key: string) {
   }
   const settled = s
   const sounded = !data.mute
+  // A short landscape viewport can end above the die. Keep the full
+  // feedback visible, including rolls that lead directly to a report.
+  const expose = (selector: string) => {
+    const el = $('content').querySelector(selector)
+    if (el) el.scrollIntoView({ block: 'nearest' })
+  }
   const reveal = () => {
     rolling = false
     document.querySelector('header')!.inert = false
     show()
+    if (action.dc) expose('.verdict')
     if (s.end && sounded && !data.mute) {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (settled === s && !data.mute && !document.hidden) void finish(s.end === 'earth')
@@ -438,6 +450,7 @@ function choose(key: string) {
     persist()
     document.querySelector('header')!.inert = true
     set('content', '<div class="rolling">' + die + '<span>判定中　需要 ≥' + action.dc + '</span></div>')
+    expose('.rolling')
     window.setTimeout(reveal, 680)
   } else reveal()
 }

@@ -1,7 +1,8 @@
 *{box-sizing:border-box}
 :root{--paper:#f5e8d6;--amber:#f1bd73;--cyan:#83b8c9;--line:#40465c;--muted:#afb6c9;--mono:"SFMono-Regular",Consolas,monospace;color-scheme:dark}
 body{margin:0;background:radial-gradient(ellipse at 50% 0,#272b43 0,transparent 70%),#111521;color:var(--paper);font:16px/1.65 system-ui,"PingFang SC","Microsoft Yahei",sans-serif;min-height:100svh}
-body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(#b2c2da55 .7px,transparent 1px) 0 0/83px 119px,radial-gradient(#dfb69140 .6px,transparent 1px) 0 0/143px 89px}
+body{position:relative;isolation:isolate}
+#starlight{position:absolute;inset:0;z-index:-3;width:100%;height:100vh;height:100svh;pointer-events:none}
 main{margin:auto;width:min(958px,94%);padding:clamp(12px,3vh,36px) 0 18px}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
@@ -362,6 +363,7 @@ dialog .entry .row{flex-wrap:wrap}
  #menu{--gap:clamp(20px,3svh,32px)}
  #menu #begin,#menu #resume{min-height:7svh}
  #menu .utilities button{min-height:6svh}
+}
 /* Voyage report: the artwork keeps its own night palette in either theme. */
 #content.finished{padding:0}
 .report{--accent:#ffce8d;--edge:#564653;background:#1d2032;color:#f5e8d6}
