@@ -25,21 +25,41 @@ def sky(p):
       return pixels
     }""")
 
-def roll(p, mode, key, expect, reduced=False):
+def roll(p, mode, key, expect, reduced=False, stall=0):
     target = '[data-key='+key+']'
     assert 'd20' in p.inner_text(target)
+    # Observe the frames between input and reveal, not just the presence of SVG.
+    p.evaluate("""stall => {
+        const frames = window.framesSeen = []
+        const record = () => {
+            const svg=document.querySelector('.rolling svg')
+            if (!svg) return
+            frames.push([performance.now(),getComputedStyle(svg).transform,
+                document.querySelectorAll('.pips .lit').length])
+            requestAnimationFrame(record)
+        }
+        const observer = new MutationObserver(() => {
+            if(!document.querySelector('.rolling')) return
+            observer.disconnect()
+            const start = performance.now()
+            while (performance.now()-start < stall) {}
+            requestAnimationFrame(record)
+        })
+        observer.observe(document.querySelector('#content'), {childList:true})
+    }""",stall)
     if mode=='key':
         p.keyboard.press(key.lower())
     else:
         getattr(p, mode)(target)
-    if reduced:
-        assert not p.locator('.rolling').count()
-    else:
-        assert p.eval_on_selector('.rolling svg','el=>getComputedStyle(el).animationName')=='tumble'
-        visible(p, '.rolling svg')
-        visible(p, '.rolling span')
-        p.keyboard.press('b')
-        p.locator('.rolling').wait_for(state='detached')
+    visible(p, '.rolling svg')
+    visible(p, '.rolling span')
+    p.keyboard.press('b')
+    p.locator('.rolling').wait_for(state='detached')
+    frames = p.evaluate('window.framesSeen')
+    assert len(frames) >= 10 and frames[-1][0]-frames[0][0] >= 680
+    poses = len(set(f[1] for f in frames))
+    assert (poses == 1 if reduced else poses >= 8), poses
+    assert {f[2] for f in frames} >= {1,2,3,4,5}
     visible(p, '.verdict')
     assert p.inner_text('.verdict').split()==expect.split()
     print(mode, p.viewport_size, 'reduced' if reduced else 'animated', expect)
@@ -95,6 +115,26 @@ with sync_playwright() as pw:
             assert a and a==sky(p)
         roll(p,'key' if reduced else 'tap','A','掷出 15 需要 ≥5 成功',reduced)
         assert p.evaluate("JSON.parse(localStorage.getItem('return2127.0.3.1')).code").endswith('/A-AA-AAA-A')
+        p.close()
+
+    for setting in ['full','instant']:
+        p=load(320,568,'2127001/3/7/1/A-AA-AAA-',True)
+        p.click('#settings')
+        p.select_option('#dice-mode',setting)
+        assert p.evaluate("localStorage.getItem('return2127.diceMotion')")==setting
+        assert p.eval_on_selector('#panel','el=>el.scrollWidth<=el.clientWidth')
+        p.click('#close')
+        p.reload()
+        p.click('#resume')
+        p.click('#settings')
+        assert p.input_value('#dice-mode')==setting
+        p.click('#close')
+        if setting=='full':
+            roll(p,'click','A','掷出 15 需要 ≥5 成功',stall=820)
+        else:
+            p.keyboard.press('a')
+            assert not p.locator('.rolling').count()
+            assert '掷出 15' in p.inner_text('.verdict')
         p.close()
 
     for w,h in [(320,568),(1280,720)]:
