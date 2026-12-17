@@ -20,6 +20,7 @@ with sync_playwright() as pw:
         p.on('pageerror', lambda err: errors.append(str(err)))
         p.set_default_timeout(5000)
         p.goto(url)
+        p.click('#begin')
         p.click('#skip')
         for k in seq:
             assert not p.locator('.report').count()
@@ -28,7 +29,7 @@ with sync_playwright() as pw:
             else:
                 p.keyboard.press(k.lower())
         poster = p.locator('.report')
-        assert p.locator('.report dd').all_inner_texts() == ['标准', str(stops), str(length), '+1']
+        assert p.locator('.report dd').all_inner_texts() == ['普通', str(stops), str(length), '+1']
         assert '成功 %s　失败 %s' % dice in poster.inner_text()
         assert ('恭喜通关' if name == 'earth' else '燃料耗尽') in poster.inner_text()
         assert not p.is_visible('.scene')
@@ -43,8 +44,11 @@ with sync_playwright() as pw:
         p.tap('#back')
         original = poster.inner_text()
         p.reload()
+        p.click('#preferences')
+        p.click('#result')
         assert poster.inner_text() == original
         p.tap('#new')
+        p.tap('#begin')
         assert not poster.count() and p.is_visible('.scene') and p.is_visible('#skip')
         assert not errors, errors
         ctx.close()
@@ -56,6 +60,8 @@ with sync_playwright() as pw:
             version:'%s', code:'%s/2127001/3/1/1/%s', owned:1, day:true, mute:true, intro:false}))""" %
             (version, version, version, seq))
         p.goto(url)
+        p.click('#preferences')
+        p.click('#result')
         text = p.inner_text('.report')
         assert reason in text and '可用航迹 3' in text and '+1' in text, text
         if version == '0.2.0':
@@ -72,8 +78,10 @@ with sync_playwright() as pw:
         p.add_init_script("""localStorage.setItem('return2127.0.3.1', JSON.stringify({
             version:'0.3.1', code:'0.3.1/%s/3/7/0/%s', owned:7, mute:true, intro:false}))""" % (seed, seq))
         p.goto(url)
+        p.click('#preferences')
+        p.click('#result')
         assert reason in p.inner_text('.report')
-        assert p.locator('.report dd').all_inner_texts()[:2] == ['轻松', str(stops)]
+        assert p.locator('.report dd').all_inner_texts()[:2] == ['简单', str(stops)]
         assert p.text_content('.report dl > div:last-child') == '本局航迹 +1'
         if seed == 1:
             assert '失败' in p.inner_text('.epilogue .verdict')
