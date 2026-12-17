@@ -284,7 +284,7 @@ dialog .entry .row{flex-wrap:wrap}
 .rolling,.verdict{display:flex;align-items:center;gap:16px;color:var(--cyan)}
 .rolling{min-height:190px;justify-content:center;flex-direction:column}
 .rolling svg,.verdict svg{width:48px;height:48px;stroke-width:2;shape-rendering:crispEdges}
-.rolling svg{width:80px;height:80px;fill:currentColor;fill-opacity:.03;stroke-width:1.8}
+.rolling svg{width:90px;height:90px;stroke:#c6f0fc;stroke-width:1.6;shape-rendering:geometricPrecision;filter:drop-shadow(0 4px 2px #08121e66)}
 .pips{display:flex;gap:7px}
 .pips i{width:9px;height:5px;background:var(--line)}
 .pips .lit{background:var(--amber)}

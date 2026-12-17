@@ -1,3 +1,4 @@
+import { rollingDie } from './d20.ts'
 import { starlight } from './starlight.ts'
 import { report, paintReport } from './report.ts'
 import {
@@ -314,12 +315,14 @@ try {
 // visible frames, never spending its duration on loading or a stalled tab.
 function animateRoll(dc: number, reveal: () => void) {
   const gentle = diceMode === 'auto' && reduceMotion.matches
-  const shape = die.replace('<path', '<path fill="currentColor" fill-opacity=".32" stroke="none" d="M4 13 24 9 11 33Z M24 9 44 13 37 33Z M11 33H37L24 46Z"/><path')
+  const shape = '<svg aria-hidden="true"></svg>'
   set('content', '<div class="rolling">' + shape +
     '<div class="pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
     '<span>掷骰中　需要 ≥' + dc + '</span></div>')
   const box = $('content').querySelector<HTMLElement>('.rolling')!
   const cube = box.querySelector('svg')!
+  const paint = rollingDie(cube, gentle ? 0 : Math.max(0, Math.min(258, (box.clientWidth-96)*.52)))
+  paint(0)
   const pips = box.querySelectorAll('i')
   box.scrollIntoView({ block: 'nearest' })
   let last = 0, elapsed = 0, face = -1
@@ -327,19 +330,12 @@ function animateRoll(dc: number, reveal: () => void) {
     if (!document.hidden) {
       if (last) elapsed += Math.max(0, Math.min(48, now - last))
       last = now
-      const t = Math.min(1, elapsed / 760)
-      const step = Math.floor(t * 24)
+      const t = Math.min(1, elapsed / (gentle ? 760 : 1080))
+      const step = Math.floor(t * 48)
       if (step !== face) {
         face = step
-        if (!gentle) {
-          const f = step / 24
-          const x = Math.round(-64 * (1-f)**2)
-          const y = Math.round(18 * Math.sin(4*Math.PI*f - 1.1) * (1-f))
-          const angle = Math.round(-540 * (1-f)**1.55)
-          cube.style.transform = 'translate(' + x + 'px,' + y + 'px) rotate(' + angle + 'deg) scale(' + (.74+.26*f) + ')'
-        }
-        // A fixed die lighting up in stages for reduced motion.
-        cube.style.fillOpacity = String(.03 + .19*t)
+        if (!gentle) paint(t)
+        else cube.style.opacity = String(.55 + .45*t)
         pips.forEach((pip,i) => pip.classList.toggle('lit', i < 1 + Math.floor(5*t)))
       }
       if (t === 1) {
@@ -724,7 +720,10 @@ function settings() {
       '航行日志</button>' +
       '</div><label class="dice-setting">掷骰动画<select id="dice-mode">' +
       '<option value="auto">跟随系统（' + (reduceMotion.matches ? '轻柔' : '完整') + '）</option>' +
-      '<option value="full">完整动画</option><option value="instant">直接揭晓</option></select></label><p>版本 ' +
+      '<option value="full">完整动画</option><option value="instant">直接揭晓</option></select></label>' +
+      '<label class="dice-setting">星光闪烁<select id="star-mode">' +
+      '<option value="auto">跟随系统（' + (reduceMotion.matches ? '静止' : '开启') + '）</option>' +
+      '<option value="on">开启</option><option value="off">静止</option></select></label><p>版本 ' +
       version + (s.miheArc ? '' : ' · 本局沿用 v' + rulesVersion(s) + '，新局启用新版') +
       '　·　种子 ' +
       s.seed +
@@ -749,6 +748,9 @@ function settings() {
       '</div><p id="err" role="alert"></p>',
   )
   const mode = $('dice-mode') as HTMLSelectElement
+  const starMode = $('star-mode') as HTMLSelectElement
+  starMode.value = sky.preference()
+  starMode.onchange = () => sky.setMode(starMode.value)
   mode.value = diceMode
   mode.onchange = () => {
     diceMode = mode.value
