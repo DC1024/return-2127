@@ -302,6 +302,55 @@ function scene(
 const rollLine = /^d20 掷出 (\d+) · 需 ≥ (\d+) · (成功|失败)。/
 const die = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2 44 13V35L24 46 4 35V13Z M4 13 24 9 44 13 37 33 24 46 11 33 4 13 M11 33 24 9 37 33Z M24 2V9 M4 35 11 33 M44 35 37 33"/></svg>'
 let rolling = false
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
+const dicePref = 'return2127.diceMotion'
+let diceMode = 'auto'
+try {
+  const pref = localStorage.getItem(dicePref)
+  if (pref === 'full' || pref === 'instant') diceMode = pref
+} catch { /* Storage is optional in local previews. */ }
+
+// The roll has already been committed. Only advance the presentation on
+// visible frames, never spending its duration on loading or a stalled tab.
+function animateRoll(dc: number, reveal: () => void) {
+  const gentle = diceMode === 'auto' && reduceMotion.matches
+  const shape = die.replace('<path', '<path fill="currentColor" fill-opacity=".32" stroke="none" d="M4 13 24 9 11 33Z M24 9 44 13 37 33Z M11 33H37L24 46Z"/><path')
+  set('content', '<div class="rolling">' + shape +
+    '<div class="pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
+    '<span>掷骰中　需要 ≥' + dc + '</span></div>')
+  const box = $('content').querySelector<HTMLElement>('.rolling')!
+  const cube = box.querySelector('svg')!
+  const pips = box.querySelectorAll('i')
+  box.scrollIntoView({ block: 'nearest' })
+  let last = 0, elapsed = 0, face = -1
+  function frame(now: number) {
+    if (!document.hidden) {
+      if (last) elapsed += Math.max(0, Math.min(48, now - last))
+      last = now
+      const t = Math.min(1, elapsed / 760)
+      const step = Math.floor(t * 24)
+      if (step !== face) {
+        face = step
+        if (!gentle) {
+          const f = step / 24
+          const x = Math.round(-64 * (1-f)**2)
+          const y = Math.round(18 * Math.sin(4*Math.PI*f - 1.1) * (1-f))
+          const angle = Math.round(-540 * (1-f)**1.55)
+          cube.style.transform = 'translate(' + x + 'px,' + y + 'px) rotate(' + angle + 'deg) scale(' + (.74+.26*f) + ')'
+        }
+        // A fixed die lighting up in stages for reduced motion.
+        cube.style.fillOpacity = String(.03 + .19*t)
+        pips.forEach((pip,i) => pip.classList.toggle('lit', i < 1 + Math.floor(5*t)))
+      }
+      if (t === 1) {
+        requestAnimationFrame(reveal)
+        return
+      }
+    } else last = 0
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+}
 function verdict(target: HTMLElement = $('content')) {
   const roll = s.recap.match(rollLine)
   if (!roll) return
@@ -445,13 +494,11 @@ function choose(key: string) {
     }
   }
   window.scrollTo(0, 0)
-  if (action.dc && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (action.dc && diceMode !== 'instant') {
     rolling = true
     persist()
     document.querySelector('header')!.inert = true
-    set('content', '<div class="rolling">' + die + '<span>判定中　需要 ≥' + action.dc + '</span></div>')
-    expose('.rolling')
-    window.setTimeout(reveal, 680)
+    animateRoll(action.dc, reveal)
   } else reveal()
 }
 function modal(title: string, body: string) {
@@ -675,7 +722,9 @@ function settings() {
       '<button id="log" class="secondary">' +
       svg('M4 3h13v14H4zm3 0v14m3-10h4m-4 4h4M2 7h3m-3 6h3') +
       '航行日志</button>' +
-      '</div><p>版本 ' +
+      '</div><label class="dice-setting">掷骰动画<select id="dice-mode">' +
+      '<option value="auto">跟随系统（' + (reduceMotion.matches ? '轻柔' : '完整') + '）</option>' +
+      '<option value="full">完整动画</option><option value="instant">直接揭晓</option></select></label><p>版本 ' +
       version + (s.miheArc ? '' : ' · 本局沿用 v' + rulesVersion(s) + '，新局启用新版') +
       '　·　种子 ' +
       s.seed +
@@ -699,6 +748,12 @@ function settings() {
       btn('random', '随机种子重开') +
       '</div><p id="err" role="alert"></p>',
   )
+  const mode = $('dice-mode') as HTMLSelectElement
+  mode.value = diceMode
+  mode.onchange = () => {
+    diceMode = mode.value
+    try { localStorage.setItem(dicePref, diceMode) } catch { /* Session only. */ }
+  }
   theme()
   sound()
 }
