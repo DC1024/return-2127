@@ -235,3 +235,29 @@ assert.equal(code(classic), '0.3.0/2127001/0/0/1/B-CA')
 assert(!reachable(replay(start + 'CA'), 'res'))
 assert.throws(() => replay(start + 'A!C'))
 console.log('PASS mihe routes, contact gating, Earth callbacks, fresh run isolation and v0.3.0 history')
+
+// Same seed and dock, different evidence. Also catch evidence lost in a transfer.
+for (const [sequence, option, evidence, resolution, callback, switched] of [
+  ['A-BB-ACB-BAA-RCC-C-BB-AC-BA', 'A', 'cargoTicket', 'cargoRelease', '承运方那一栏留空', false],
+  ['A-CA-CBB-AC-CAB-B-BRC-BC-CC', 'B', 'cargoWeights', 'cargoCorrection', '原来的重量底联', false],
+  ['A-AB-ABB-BC-CCB--BC-CB-AA', 'C', '', 'cargoWaybill', '运费抵扣船位', false],
+  ['A-CB-BBB-C-BCC-A-AB-BC-BCB', 'B', 'cargoWeights', 'cargoCorrection', '原来的重量底联', true],
+]) {
+  const raw = '0.3.2/2127001/0/0/1/' + sequence
+  const result = replay(raw)
+  const row = result.history.find(h => h.id === 'CAR-07')
+  assert.equal(row.key, option)
+  assert.equal(row.station, 7)
+  assert.equal(row.route !== 'frt', switched)
+  assert.equal(result.end, 'earth')
+  assert(has(result, resolution))
+  assert(ending(result).includes(callback))
+  if (evidence) assert(has(result, evidence))
+  else assert(!['cargoWeights', 'cargoTicket', 'cargoReceipt'].some(f => has(result, f)))
+  assert.equal(code(result), raw)
+  assert(!fresh(result.seed, result.traces).flags.some(f => f.startsWith('cargo')))
+}
+const oldCargo = replay('0.3.1/2127001/0/0/1/A-CB-AAA-BA-RBB--CA-CC-AA')
+assert.equal(oldCargo.end,'earth')
+assert(!oldCargo.cargoArc && !ending(oldCargo).includes('重量底联'))
+console.log('PASS cargo evidence, default job, independent port clearance and old v0.3.1 replay')
