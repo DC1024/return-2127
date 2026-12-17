@@ -124,11 +124,16 @@ for (const [old, traces, mask] of [
 }
 for (let i = 0; i < 3; i++) {
   const wallet = migrate('0.1.4/2127001/0/0/1/BCAAAA')
-  wallet.game = step(wallet.game, 'B')
+  const atStart = { ...wallet, started: true }
+  assert(!purchase(atStart, i))
+  const underway = { ...wallet, game: step(wallet.game, 'B') }
+  assert(!purchase(underway, i))
+  assert.equal(balance(underway), 1)
+  assert.equal(underway.owned, 0)
   assert(purchase(wallet, i))
   assert(!purchase(wallet, i))
   assert(!purchase(wallet, (i + 1) % 3))
-  assert.equal(wallet.game.mask, 0)
+  assert.equal(wallet.game.mask, 1 << i)
   assert.equal(wallet.owned, 1 << i)
   assert.equal(balance(wallet), 0)
 }

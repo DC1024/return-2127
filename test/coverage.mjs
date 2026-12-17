@@ -257,9 +257,12 @@ assert.throws(() => replay(old))
 const previous = migrate(old)
 assert.equal(balance(previous), 1)
 assert.throws(() => importOnce(previous, old))
-previous.game = step(previous.game, 'B')
+const underway = { ...previous, game: step(previous.game, 'B') }
+assert(!purchase(underway, 0))
+assert.equal(balance(underway), 1)
+assert.equal(underway.game.mask, 0)
 assert(purchase(previous, 0) && !purchase(previous, 0))
-assert.equal(previous.game.mask, 0)
+assert.equal(previous.game.mask, 1)
 assert.equal(balance(previous), 0)
 const goals = new Set([
   ...expected,
