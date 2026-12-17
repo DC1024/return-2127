@@ -724,7 +724,7 @@ function settings() {
       '<label class="dice-setting">星光闪烁<select id="star-mode">' +
       '<option value="auto">跟随系统（' + (reduceMotion.matches ? '静止' : '开启') + '）</option>' +
       '<option value="on">开启</option><option value="off">静止</option></select></label><p>版本 ' +
-      version + (s.miheArc ? '' : ' · 本局沿用 v' + rulesVersion(s) + '，新局启用新版') +
+      version + (rulesVersion(s) === version ? '' : ' · 本局沿用 v' + rulesVersion(s) + '，新局启用新版') +
       '　·　种子 ' +
       s.seed +
       '　·　' +

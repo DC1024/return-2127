@@ -1,3 +1,4 @@
+import { cargoLandfall, cargoStory } from './cargo.ts'
 import { mihe, landfall } from './mihe.ts'
 import * as core from './rules.ts'
 import { card } from './events.ts'
@@ -6,19 +7,20 @@ import type { Action, State, Difficulty } from './model.ts'
 import { d20, supplied } from './chance.ts'
 export { awaitingDeparture, boarded, firstLeg } from './rules.ts'
 
-export const version = '0.3.1'
+export const version = '0.3.2'
+export const miheVersion = '0.3.1'
 export const previous = '0.3.0'
-export const rulesVersion = (s: State) => s.miheArc ? version : previous
+export const rulesVersion = (s: State) => s.cargoArc ? version : s.miheArc ? miheVersion : previous
 export function ending(s: State) {
   const body = core.ending(s)
   if (!s.miheArc || s.end !== 'earth') return body
-  const memory = landfall(s)
+  const memory = [landfall(s), s.cargoArc ? cargoLandfall(s) : ''].filter(Boolean).join('\n')
   return memory ? body.replace('\n2127 年', '\n' + memory + '\n2127 年') : body
 }
 export const capacity = 6
 export const energy = (s: State) => s.stamina ?? capacity
 export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1): State {
-  return { ...core.fresh(seed, start, mask, difficulty), miheArc: true, stamina: capacity }
+  return { ...core.fresh(seed, start, mask, difficulty), miheArc: true, cargoArc: true, stamina: capacity }
 }
 export function legAction(s: State): Action {
   const n = s.station + 1
@@ -106,6 +108,7 @@ export const percent = (a: Action) => (21 - (a.dc ?? 1)) * 5
 export function encounter(s: State) {
   const c = card(s)
   if (s.miheArc) mihe(s, c)
+  if (s.cargoArc) cargoStory(s, c)
   const id = s.id,
     stock = supplied(s),
     ops = c.options
@@ -228,7 +231,13 @@ export function rest(s: State): Action | undefined {
     (s.id === 'FRT-07' && shipment(s))
   )
     return
-  return { text: '放弃这次机会，回舱休息。', stamina: 3, result: '我睡过了这班交接。醒来时，窗口已关闭。' }
+  return {
+    text: '放弃这次机会，回舱休息。',
+    stamina: 3,
+    result: s.cargoArc && s.id === 'CAR-07'
+      ? '我撤下联运预订，回舱睡了一班。醒来时窗口已经关闭，散客廊还有一排候补座。'
+      : '我睡过了这班交接。醒来时，窗口已关闭。',
+  }
 }
 export function preview(s: State, a: Action) {
   if (a.blocked) return null
@@ -274,7 +283,7 @@ export function code(s: State) {
 }
 export function replay(raw: string): State {
   const text = raw.trim()
-  if (!text.startsWith(version + '/') && !text.startsWith(previous + '/')) return upgrade(core.replay(text))
+  if (![version, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
   const fields = text.split('/')
   if (
     fields.length !== 6 ||
@@ -285,9 +294,10 @@ export function replay(raw: string): State {
   const [prefix, seq] = fields[5].includes('!') ? fields[5].split('!') : ['', fields[5]]
   const base = ['0.2.2', ...fields.slice(1, 5), prefix].join('/')
   let s = upgrade(core.replay(base))
-  if (fields[0] === version) {
+  if (fields[0] !== previous) {
     if (prefix) throw Error('旧局请使用原版复盘码')
     s.miheArc = true
+    if (fields[0] === version) s.cargoArc = true
   }
   for (const key of seq) s = key === '-' ? depart(s) : step(s, key)
   return s

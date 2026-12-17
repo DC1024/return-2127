@@ -1,3 +1,4 @@
+import { cargoEvidence } from './cargo.ts'
 import { has, done, reached, reachable, shipment, payable } from './model.ts'
 import type { State } from './model.ts'
 import { supplied } from './chance.ts'
@@ -61,7 +62,7 @@ export function schedule(s: State) {
     : d('EXL-03') || d('EXL-04')
   if (n === 5 && res && returnVisit && !d('EXL-05')) return 'EXL-05'
   if (n === 7 && deliver && service && !d('FRT-07') && rim) return 'FRT-07'
-  if (n === 7 && cargo && !d('CAR-07')) return 'CAR-07'
+  if (n === 7 && (cargo || (s.cargoArc && cargoEvidence(s))) && !d('CAR-07')) return 'CAR-07'
   if (n === 7 && cargo && !d('CAR-08') && count >= 1) return 'CAR-08'
   if (count >= [0, 3, 3, 3, 3, 2, 2, 2][n]) return ''
   const bag: { id: string; w: number }[] = []
