@@ -1,4 +1,6 @@
 // The port is drawn on its own low-resolution layer. No UI or text in the scene.
+let drawHarborSky: ((time: number) => void) | undefined
+export function twinkleHarbor(time: number) { drawHarborSky?.(time) }
 export function harbor(canvas: HTMLCanvasElement) {
   const c = canvas.getContext('2d')!
   const ink='#111625', steel='#353e56', edge='#657992', light='#94afc5', glow='#ffcb7c'
@@ -21,11 +23,17 @@ export function harbor(canvas: HTMLCanvasElement) {
   const sky=c.createLinearGradient(0,0,0,240)
   sky.addColorStop(0,'#101728');sky.addColorStop(.52,'#1d2c44');sky.addColorStop(1,'#455878')
   c.fillStyle=sky;c.fillRect(0,0,364,240)
-  for(let i=0;i<280;i++){
-    const x=rand(364),y=rand(208)
-    b(x,y,1,1,['#edf1fb','#7997b6','#4b6483','#2c425e'][rand(4)])
-    if(i%21===0)halo(x,y,5,'#a3c9e747')
+  const snapshot = () => {
+    const layer = canvas.cloneNode() as HTMLCanvasElement
+    layer.getContext('2d')!.drawImage(canvas, 0, 0)
+    return layer
   }
+  const base = snapshot()
+  const stars = Array.from({length:280}, (_,i) => ({
+    x:rand(364),y:rand(208),tone:rand(4),
+    bright:i%8===0,phase:i*2.39996,speed:.0016+i%17*.00017,
+  }))
+  c.clearRect(0,0,364,240)
   // Orbital dock: distant vertical arc, shadowed sections and the near rail.
   for(let y=0;y<178;y++){
     const x=245-Math.sqrt(105**2-(y-80)**2)
@@ -112,4 +120,24 @@ export function harbor(canvas: HTMLCanvasElement) {
   b(-13,51,27,5,ink);b(7,53,9,11,'#14192b');b(8,54,7,4,steel)
   l(0,54,-9,87,ink,2);l(6,55,10,86,'#34374b',2)
   c.restore()
+  const front = snapshot()
+  drawHarborSky = time => {
+    c.drawImage(base,0,0)
+    for (const {x,y,tone,bright,phase,speed} of stars) {
+      const pulse = .5 + .5 * Math.sin(time*speed+phase)
+      if (bright && pulse > .23) {
+        c.globalAlpha = .90 * pulse**3
+        b(x-3,y-3,7,7,'#a3c9e744')
+        b(x-2,y-2,5,5,'#b5e8ff96')
+        b(x-3,y,7,1,'#e5f6ff')
+        b(x,y-3,1,7,'#e5f6ff')
+      }
+      c.globalAlpha = .15 + .85*pulse
+      b(x,y,bright ? 2 : 1,bright ? 2 : 1,
+        ['#edf1fb','#a8c6e3','#7894af','#6b83a2'][tone])
+    }
+    c.globalAlpha=1
+    c.drawImage(front,0,0)
+  }
+  drawHarborSky(0)
 }

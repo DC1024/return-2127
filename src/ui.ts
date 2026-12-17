@@ -1,3 +1,5 @@
+import { rollingDie } from './d20.ts'
+import { starlight } from './starlight.ts'
 import { report, paintReport } from './report.ts'
 import {
   levels,
@@ -48,6 +50,7 @@ import { chime, unlock, finish, cancelCue } from './audio.ts'
 const $ = (id: string) => document.getElementById(id)!
 const panel = $('panel') as HTMLDialogElement
 const data = read()
+const sky = starlight()
 let s = data.game,
   frame = 0,
   timer = 0,
@@ -80,7 +83,8 @@ const message = (g: State) =>
   g.end === 'earth' ? '抵达地球' : g.end === 'lost' ? '航程中断' : places[g.station]
 function theme() {
   const mode = data.day ? '夜间' : '日间'
-  document.documentElement.dataset.theme = data.day ? 'day' : 'night'
+  const themeName = data.day ? 'day' : 'night'
+  if (document.documentElement.dataset.theme !== themeName) document.documentElement.dataset.theme = themeName
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', data.day ? '#f4eddf' : '#171B29')
   if (!$('theme')) return
   $('theme').title = '切换到' + mode + '模式'
@@ -164,6 +168,7 @@ let drawn = false
 function menu() {
   window.clearTimeout(timer)
   onHome = true
+  sky(true)
   $('flight').hidden = true
   $('landing').hidden = false
   theme()
@@ -186,6 +191,7 @@ function menu() {
 }
 function enter() {
   onHome = false
+  sky(false)
   $('landing').hidden = true
   $('flight').hidden = false
   if (panel.open) panel.close()
@@ -297,6 +303,50 @@ function scene(
 const rollLine = /^d20 掷出 (\d+) · 需 ≥ (\d+) · (成功|失败)。/
 const die = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2 44 13V35L24 46 4 35V13Z M4 13 24 9 44 13 37 33 24 46 11 33 4 13 M11 33 24 9 37 33Z M24 2V9 M4 35 11 33 M44 35 37 33"/></svg>'
 let rolling = false
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
+const dicePref = 'return2127.diceMotion'
+let diceMode = 'auto'
+try {
+  const pref = localStorage.getItem(dicePref)
+  if (pref === 'full' || pref === 'instant') diceMode = pref
+} catch { /* Storage is optional in local previews. */ }
+
+// The roll has already been committed. Only advance the presentation on
+// visible frames, never spending its duration on loading or a stalled tab.
+function animateRoll(dc: number, reveal: () => void) {
+  const gentle = diceMode === 'auto' && reduceMotion.matches
+  const shape = '<svg aria-hidden="true"></svg>'
+  set('content', '<div class="rolling">' + shape +
+    '<div class="pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
+    '<span>掷骰中　需要 ≥' + dc + '</span></div>')
+  const box = $('content').querySelector<HTMLElement>('.rolling')!
+  const cube = box.querySelector('svg')!
+  const paint = rollingDie(cube, gentle ? 0 : Math.max(0, Math.min(258, (box.clientWidth-96)*.52)))
+  paint(0)
+  const pips = box.querySelectorAll('i')
+  box.scrollIntoView({ block: 'nearest' })
+  let last = 0, elapsed = 0, face = -1
+  function frame(now: number) {
+    if (!document.hidden) {
+      if (last) elapsed += Math.max(0, Math.min(48, now - last))
+      last = now
+      const t = Math.min(1, elapsed / (gentle ? 760 : 1080))
+      const step = Math.floor(t * 48)
+      if (step !== face) {
+        face = step
+        if (!gentle) paint(t)
+        else cube.style.opacity = String(.55 + .45*t)
+        pips.forEach((pip,i) => pip.classList.toggle('lit', i < 1 + Math.floor(5*t)))
+      }
+      if (t === 1) {
+        requestAnimationFrame(reveal)
+        return
+      }
+    } else last = 0
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+}
 function verdict(target: HTMLElement = $('content')) {
   const roll = s.recap.match(rollLine)
   if (!roll) return
@@ -420,10 +470,17 @@ function choose(key: string) {
   }
   const settled = s
   const sounded = !data.mute
+  // A short landscape viewport can end above the die. Keep the full
+  // feedback visible, including rolls that lead directly to a report.
+  const expose = (selector: string) => {
+    const el = $('content').querySelector(selector)
+    if (el) el.scrollIntoView({ block: 'nearest' })
+  }
   const reveal = () => {
     rolling = false
     document.querySelector('header')!.inert = false
     show()
+    if (action.dc) expose('.verdict')
     if (s.end && sounded && !data.mute) {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (settled === s && !data.mute && !document.hidden) void finish(s.end === 'earth')
@@ -433,12 +490,11 @@ function choose(key: string) {
     }
   }
   window.scrollTo(0, 0)
-  if (action.dc && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (action.dc && diceMode !== 'instant') {
     rolling = true
     persist()
     document.querySelector('header')!.inert = true
-    set('content', '<div class="rolling">' + die + '<span>判定中　需要 ≥' + action.dc + '</span></div>')
-    window.setTimeout(reveal, 680)
+    animateRoll(action.dc, reveal)
   } else reveal()
 }
 function modal(title: string, body: string) {
@@ -662,7 +718,12 @@ function settings() {
       '<button id="log" class="secondary">' +
       svg('M4 3h13v14H4zm3 0v14m3-10h4m-4 4h4M2 7h3m-3 6h3') +
       '航行日志</button>' +
-      '</div><p>版本 ' +
+      '</div><label class="dice-setting">掷骰动画<select id="dice-mode">' +
+      '<option value="auto">跟随系统（' + (reduceMotion.matches ? '轻柔' : '完整') + '）</option>' +
+      '<option value="full">完整动画</option><option value="instant">直接揭晓</option></select></label>' +
+      '<label class="dice-setting">星光闪烁<select id="star-mode">' +
+      '<option value="auto">跟随系统（' + (reduceMotion.matches ? '静止' : '开启') + '）</option>' +
+      '<option value="on">开启</option><option value="off">静止</option></select></label><p>版本 ' +
       version + (s.miheArc ? '' : ' · 本局沿用 v' + rulesVersion(s) + '，新局启用新版') +
       '　·　种子 ' +
       s.seed +
@@ -686,6 +747,15 @@ function settings() {
       btn('random', '随机种子重开') +
       '</div><p id="err" role="alert"></p>',
   )
+  const mode = $('dice-mode') as HTMLSelectElement
+  const starMode = $('star-mode') as HTMLSelectElement
+  starMode.value = sky.preference()
+  starMode.onchange = () => sky.setMode(starMode.value)
+  mode.value = diceMode
+  mode.onchange = () => {
+    diceMode = mode.value
+    try { localStorage.setItem(dicePref, diceMode) } catch { /* Session only. */ }
+  }
   theme()
   sound()
 }

@@ -112,6 +112,9 @@ export function portrait(el: HTMLCanvasElement, p: Portrait) {
     }
   }
 }
+let redrawSky: ((time:number) => void) | undefined
+export function twinkle(time:number) { redrawSky?.(time) }
+
 export function panorama(el: HTMLCanvasElement, mode: Scene) {
   const { box: b, line: l, c } = pen(el)
   const night = mode === 'night' || mode === 'dark',
@@ -149,15 +152,16 @@ export function panorama(el: HTMLCanvasElement, mode: Scene) {
     const k = Math.min(4.999, (Math.floor(y / 2) * 2) / 16)
     b(0, y, 480, 1, blend(sky[Math.floor(k)], sky[Math.ceil(k)], k % 1))
   }
-  for (let i = 0; i < 310; i++) {
-    const x = r(480),
-      y = r(60)
-    b(x, y, 1, 1, i % 3 ? '#f7cabc80' : '#ffffe8')
-    if (i % 31 === 0) {
-      b(x - 2, y, 5, 1, '#fff3e798')
-      b(x, y - 2, 1, 5, '#fff3e798')
-    }
-  }
+  // Cache the sky and foreground separately so stars stay behind the port.
+  const base = document.createElement('canvas')
+  base.width = 480
+  base.height = 128
+  base.getContext('2d')!.drawImage(el,0,0)
+  const stars = Array.from({length:310}, (_,i) => ({
+    x:r(480), y:r(60), phase:(i*2.39996)%6.283, speed:.0016+(i*37%23)*.000094,
+    bright:i%9===0, warm:i%3!==0
+  }))
+  c.clearRect(0,0,480,128)
   // A distant, backlit world. Latitude bands are clipped to its disc.
   const cx = earth ? 270 : night ? 331 : 349,
     cy = earth ? 202 : night ? 62 : 76,
@@ -387,4 +391,23 @@ export function panorama(el: HTMLCanvasElement, mode: Scene) {
   q(15, 22, 6, 6, '#5c4650')
   q(17, 22, 1, 6, warm)
   if (dark) b(0, 0, 480, 128, '#0b102659')
+  const front = base.cloneNode() as HTMLCanvasElement
+  front.getContext('2d')!.drawImage(el,0,0)
+  redrawSky = time => {
+    c.drawImage(base,0,0)
+    for (const star of stars) {
+      const {x,y,phase,speed,bright,warm} = star
+      const pulse=.5+.5*Math.sin(time*speed+phase)
+      c.globalAlpha=.09+.91*pulse
+      b(x,y,1,1,warm?'#ffe0c9':'#efffff')
+      if (bright) {
+        c.globalAlpha=.05+.92*pulse**3
+        b(x-2,y,5,1,'#fff7e6')
+        b(x,y-2,1,5,'#fff7e6')
+      }
+    }
+    c.globalAlpha=1
+    c.drawImage(front,0,0)
+  }
+  redrawSky(0)
 }

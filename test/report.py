@@ -28,6 +28,7 @@ with sync_playwright() as pw:
                 p.click('#depart')
             else:
                 p.keyboard.press(k.lower())
+                p.locator('.rolling').wait_for(state='detached')
         poster = p.locator('.report')
         assert p.locator('.report dd').all_inner_texts() == ['普通', str(stops), str(length), '+1']
         assert '成功 %s　失败 %s' % dice in poster.inner_text()
