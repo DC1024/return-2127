@@ -15,6 +15,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.environ.get('CHROME') or None)
     p=b.new_context(offline=True).new_page()
     p.goto(arg[len('--app='):])
+    p.click('#begin')
     p.click('#skip')
     p.click('[data-key=A]')
     p.click('#depart')
