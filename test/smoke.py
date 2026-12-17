@@ -34,6 +34,7 @@ def zero_fuel(browser, engine):
             else: p.keyboard.press(k.lower())
         def event():
             return p.get_attribute('#content','data-event')
+        hit('#resume' if mode=='upgrade' else '#begin')
         if mode!='upgrade':
             if mode=='paid':
                 hit('#settings')
@@ -50,6 +51,7 @@ def zero_fuel(browser, engine):
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
         pending=p.inner_text('#status')
         p.reload()
+        hit('#resume')
         assert event()=='SOS' and pending==p.inner_text('#status')
         if mode in ('empty','upgrade'):
             if mode=='empty':
@@ -65,6 +67,9 @@ def zero_fuel(browser, engine):
             assert event()=='FAIL-01'
             p.keyboard.press('b')
             p.reload()
+            assert p.is_disabled('#resume')
+            hit('#preferences')
+            hit('#result')
             assert event()=='FAIL-01'
             assert p.text_content('.report dl > div:last-child') == '本局航迹 +1'
             assert ('可用航迹 3' if mode=='upgrade' else '可用航迹 1') in p.inner_text('#content')
@@ -92,6 +97,7 @@ def zero_fuel(browser, engine):
             assert before!=p.inner_text('#status')
             if mode=='paid':
                 p.reload()
+                hit('#resume')
                 assert p.get_attribute('#content','data-event')!='SOS'
         assert not errors,errors
         ctx.close()
@@ -117,10 +123,9 @@ with sync_playwright() as pw:
             assert response.ok and hashlib.sha256(response.body() if engine=='webkit' and 'PLAY_URL' in os.environ else ctx.request.get(url,timeout=90000).body()).digest()==hashlib.sha256((home/'index.html').read_bytes()).digest()
             assert '2127' in p.title() and not p.evaluate('loops.length')
             hit=p.tap if mobile else p.click
+            assert p.is_disabled('#resume')
+            hit('#begin')
             if p.locator('#skip').count(): hit('#skip')
-            else:
-                hit('#settings')
-                hit('#close')
             assert p.inner_text('h1')=='先相信谁'
             p.wait_for_function('()=>loops.length>0',timeout=15000)
             def layout():
@@ -168,8 +173,9 @@ with sync_playwright() as pw:
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
             assert p.evaluate('loops')==[[0,48,48,2]]
             p.reload()
-            assert p.get_attribute('#content','data-event')=='EXL-01' and p.inner_text('#fuel b')=='3'
             assert not p.evaluate('loops.length')
+            hit('#resume')
+            assert p.get_attribute('#content','data-event')=='EXL-01' and p.inner_text('#fuel b')=='3'
             open_panel('#settings')
             guard()
             if not mobile:
@@ -188,6 +194,7 @@ with sync_playwright() as pw:
             escape()
             if not mobile: assert p.evaluate("document.activeElement.id=='settings'")
             p.reload()
+            hit('#resume')
             layout()
             status(1,1)
             assert not p.is_visible('#panel') and p.get_attribute('html','data-theme')=='day'
@@ -212,6 +219,7 @@ with sync_playwright() as pw:
                   localStorage.setItem('return2127.0.2.2', JSON.stringify({
                     version:'0.2.2',code:'0.2.2/2127001/1/1/1/B-A',owned:1,intro:false}))''')
             p.goto(url,timeout=90000)
+            p.click('#resume' if skill else '#begin')
             if not skill:
                 if p.locator('#skip').count(): p.click('#skip')
                 assert '100%' not in p.inner_text('[data-key=B]')
@@ -232,6 +240,7 @@ with sync_playwright() as pw:
             assert '03 回合' in p.inner_text('#status')
             assert int(p.inner_text('#energy b'))==before-(1 if skill else 2)
             p.reload()
+            p.click('#resume')
             assert p.inner_text('.verdict')==result
             assert int(p.inner_text('#energy b'))==before-(1 if skill else 2)
             p.keyboard.press('b')

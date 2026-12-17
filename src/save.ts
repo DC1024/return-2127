@@ -12,13 +12,14 @@ export type Save = {
   owned: number
   migrated: number | null
   imported?: string
-  fixed?: boolean
+  started?: boolean
 }
 const name = 'return2127.' + version
 const previous = 'return2126.0.1.1'
 const empty = (): Save => ({
   game: fresh(2127001),
   intro: true,
+  started: false,
   mute: false,
   day: false,
   last: '',
@@ -27,8 +28,11 @@ const empty = (): Save => ({
 })
 // Each skill is bought once. No separate mutable payout on render or restore.
 export const balance = (s: Save) => s.game.traces - price * getSkills(s.owned).length
+// Starting a voyage freezes its mask even before the first decision.
+export const active = (s: Save) => !s.game.end && (!!s.started || s.game.history.length > 0)
 export function purchase(s: Save, index: number) {
   if (
+    active(s) ||
     !Number.isInteger(index) ||
     index < 0 ||
     index >= skills.length ||
@@ -37,7 +41,7 @@ export function purchase(s: Save, index: number) {
   )
     return false
   s.owned |= 1 << index
-  // The first decision locks this run's skill mask, including the boarding checkpoint.
+  // Do not rewrite completed journeys when learning on shore.
   if (!s.game.history.length) s.game = { ...s.game, mask: s.owned }
   return true
 }
@@ -64,7 +68,7 @@ export function migrate(text: string, owned?: number): Save {
   return { ...empty(), imported, migrated: old.traces, owned: mask, game: fresh(2127001, old.traces, mask) }
 }
 export function canImport(s: Save) {
-  return s.migrated === null && s.game.traces === 0 && !s.owned && !s.game.history.length
+  return !active(s) && s.migrated === null && s.game.traces === 0 && !s.owned && !s.game.history.length
 }
 export function importOnce(s: Save, text: string) {
   if (!canImport(s)) throw Error('只能在新版首次选择前迁移一次')
@@ -90,6 +94,9 @@ function restore(raw: Record<string, unknown>): Save {
   return {
     game,
     owned,
+    // Old files opened on the intro automatically. A dismissed intro or any
+    // settled event signals an existing run; untouched intros had no lock.
+    started: raw.started === true || (raw.started === undefined && (raw.intro === false || raw.fixed === true)),
     intro: !!raw.intro && !game.history.length,
     mute: !!raw.mute,
     day: !!raw.day,
@@ -109,7 +116,7 @@ export function read(): Save {
       if (value === null) continue
       const restored = restore(JSON.parse(value))
       const g = restored.game
-      if (!g.sequence) restored.game = fresh(g.seed, g.start, restored.owned, g.difficulty)
+      if (!g.sequence && !active(restored)) restored.game = fresh(g.seed, g.start, restored.owned, g.difficulty)
       return restored
     }
     for (const key of ['return2127.0.1.4', 'return2127.0.1.3', 'return2126.0.1.2', previous]) {
@@ -139,7 +146,7 @@ export function save(s: Save) {
       owned: s.owned,
       migrated: s.migrated,
       imported: s.imported,
-      fixed: s.fixed,
+      started: active(s),
     })
     localStorage.setItem(name, text)
     lastWritten = text
