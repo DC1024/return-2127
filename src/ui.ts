@@ -1,3 +1,4 @@
+import { report, paintReport } from './report.ts'
 import {
   levels,
   places,
@@ -296,13 +297,13 @@ function scene(
 const rollLine = /^d20 掷出 (\d+) · 需 ≥ (\d+) · (成功|失败)。/
 const die = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2 44 13V35L24 46 4 35V13Z M4 13 24 9 44 13 37 33 24 46 11 33 4 13 M11 33 24 9 37 33Z M24 2V9 M4 35 11 33 M44 35 37 33"/></svg>'
 let rolling = false
-function verdict() {
+function verdict(target: HTMLElement = $('content')) {
   const roll = s.recap.match(rollLine)
   if (!roll) return
   const box = document.createElement('div')
   box.className = 'verdict recap' + (roll[3] === '失败' ? ' miss' : '')
   box.innerHTML = die + '<div><strong>掷出 ' + roll[1] + '</strong><small>需要 ≥' + roll[2] + '</small></div><b>' + roll[3] + '</b>'
-  $('content').prepend(box)
+  target.prepend(box)
 }
 let dreamFrame = -1
 function show() {
@@ -310,6 +311,8 @@ function show() {
   window.clearTimeout(timer)
   persist()
   hud()
+  document.querySelector<HTMLElement>('.scene')!.hidden = !!s.end
+  $('content').classList.toggle('finished', !!s.end)
   $('content').dataset.event = data.intro
     ? 'intro'
     : dreamFrame >= 0
@@ -378,25 +381,15 @@ function show() {
     return
   }
   if (s.end) {
-    const win = s.end === 'earth'
-    const title = book[s.id].title
-    const body = ending(s).replace(/d20 掷出 \d+ · 需 ≥ \d+ · /g, '')
-    const note = '本局航迹 +' + (s.traces - s.start) + '　·　可用航迹 ' + balance(data)
-    scene(
-      win ? 'earth' : 'dark',
-      win ? 'radio' : 'self',
-      title,
-      win ? '地球 · 外星录音片' : places[s.station] + ' · 航程中断',
-      body,
-      '<div class="recap">' +
-        note +
-        '</div><div class="actions">' +
-        btn('training', '学习专长') +
-        btn('review', '回看航程') +
-        btn('new', '返回首页', true) +
-        '</div>',
-      prev,
-    )
+    // Keep the narrative ending here and the detailed rewind in the log.
+    const body = ending(s).split('\n\n航程回溯')[0]
+    set('content', report(s, balance(data), rollLine, difficultyNames[s.difficulty]) +
+      '<div class="epilogue"><h2>' + book[s.id].title + '</h2>' +
+      '<p id="story">' + (prev ? prev + '\n' : '') + body + '</p>' +
+      '<div class="actions">' + btn('review', '航行日志') + btn('training', '学习专长') +
+      btn('new', '返回首页', true) + '</div></div>')
+    paintReport($('finale') as HTMLCanvasElement, s.end === 'earth')
+    verdict(document.querySelector<HTMLElement>('.epilogue')!)
   } else {
     const card = encounter(s)
     const pause = rest(s)

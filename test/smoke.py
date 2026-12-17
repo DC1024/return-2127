@@ -71,12 +71,12 @@ def zero_fuel(browser, engine):
             hit('#preferences')
             hit('#result')
             assert event()=='FAIL-01'
-            assert '本局航迹 +1' in p.inner_text('#content')
+            assert p.text_content('.report dl > div:last-child') == '本局航迹 +1'
             assert ('可用航迹 3' if mode=='upgrade' else '可用航迹 1') in p.inner_text('#content')
             hit('#review')
             assert p.input_value('#code').endswith(inputs+('~!' if mode=='upgrade' else '')+'B')
             hit('#back')
-            assert '本局航迹 +1' in p.inner_text('#content')
+            assert p.text_content('.report dl > div:last-child') == '本局航迹 +1'
             if mode=='upgrade':
                 hit('#settings')
                 assert p.get_attribute('#sound','aria-label')=='开启声音'
