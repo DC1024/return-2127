@@ -24,6 +24,7 @@ export function cargoStory(s: State, c: Card) {
       mark(b, 'cargoTicket')
       third.text = '替这趟船复核配载，拿工时换铺位。'
       third.result = '我圈出三处配载差错。周领班把工位牌推过来。我把复核后的重量底联折进口袋。'
+      if (s.storyGrowth) third.result += ' 如果到了转运港，可以用它核对封签。'
       mark(third, 'cargoWeights')
       break
     case 'CAR-03':

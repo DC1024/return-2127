@@ -1,3 +1,4 @@
+import { records, reason } from './evidence.ts'
 import { departureHint, failureHint } from './guidance.ts'
 import { account, affordable, embark, points, post, tuition } from './account.ts'
 import { bonusFor, emptyKit, initialPlan, jobs, selected, status, tasks } from './logbook.ts'
@@ -131,6 +132,7 @@ function renderAction(a: Action, i: number | TrialKey) {
   const fail = !guaranteed && a.miss && preview(s, a.miss)
   const key = typeof i === 'string' ? i : i === -1 ? '↗' : 'ABCDR'[i]
   const check = a.attribute === undefined ? '' : attributes[a.attribute] + ' +' + (bonusFor(s,a.attribute))
+  const why = reason(s,key)
   const control = i === -1 ? 'id="depart"' : 'data-key="' + key + '"'
   const warn = (d: NonNullable<typeof delta>) =>
     d.ending.startsWith('FAIL') ? '航程中断' : s.fuel + d.fuel === 0 ? '燃油即将归零' : ''
@@ -179,7 +181,7 @@ function renderAction(a: Action, i: number | TrialKey) {
     '><b>' +
     key +
     '</b><span class="action-text">' +
-    a.text +
+    a.text + (why ? '<small class="reason">'+why+'</small>' : '') +
     '</span>' +
     (badges ? '<small class="changes">' + badges + '</small>' : '') +
     nextIcon +
@@ -637,6 +639,7 @@ function log(g: State, review = false) {
     has(g, 'old') ? '旧名册上的七号泊位，坐标被划去' : '',
     has(g, 'gift') ? '外星录音片' : '',
   ].filter(Boolean)
+  const evidence = records(g)
   const rows = g.history
     .map(
       (h, i) =>
@@ -678,13 +681,13 @@ function log(g: State, review = false) {
       '</p>' +
       (known ? '<p>短波联系人　' + known + '</p>' : '') +
       (gear.length ? '<p>随身记录　' + gear.join('、') + '</p>' : '') +
+      (evidence.length ? '<h3>本局凭据</h3><p>'+evidence.join('<br>')+'</p>' : '') +
       '<p>本局专长　' +
       (getSkills(g.mask).join('、') || '暂无') +
       (g.progression ? '<br>本局航行配置　' + (g.plan ? describe(g.progression)+(g.storyGrowth?'':'<br>返航日志　'+status(g))+'<br>临行复训　'+(g.plan.review==='-'?'无':attributes[+g.plan.review]+(has(g,'reviewSpent')?' · 已用':' · 未用')) : formatLoadout(g.progression)) : '') +
-      (has(g, 'navEcho') ? '<br>本局记录　回波记录（可交给转运港核验）' : '') +
       '</p><h3>复盘码</h3><input id="code" aria-label="复盘码" readonly value="' +
       code(g) +
-      '"><p>选中复制，可在航程设置里回放。登船不耗油，抵达下一站才扣一格航行燃料。选项显示本回合的资源净变化。</p>' +
+      '"><p>选中复制，可在航程设置里回放。登船不耗油，离港时按当段航况结算。选项显示本回合的资源净变化。</p>' +
       (review ? '<p>本次回放不会改写存档或增加航迹。</p>' : '') +
       rows +
       (g.end ? '<h3>' + book[g.id].title + '</h3><p>' + ending(g).replaceAll('\n', '<br>') + '</p>' : '') +
