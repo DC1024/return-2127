@@ -1,10 +1,11 @@
 import type { NavSkill } from './progression.ts'
 import { replay as decodeOld } from './legacy/rules.ts'
-import { code, fresh, replay, version, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous as diceVersion, rulesVersion } from './journey.ts'
-import { version as classic, priorVersion, getSkills, skills, price, learned } from './model.ts'
+import { code, fresh, replay, version, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous as diceVersion, rulesVersion } from './journey.ts'
+import { version as classic, priorVersion, getSkills, price } from './model.ts'
 import type { State } from './model.ts'
 
 export type Save = {
+  runId?: string
   awards?: number[]
   game: State
   intro: boolean
@@ -28,25 +29,10 @@ const empty = (): Save => ({
   owned: 0,
   migrated: null,
 })
-// Each skill is bought once. No separate mutable payout on render or restore.
-export const balance = (s: Save) => s.game.traces - price * getSkills(s.owned).length
+// Keep the legacy trace deduction only on historic voyages.
+export const balance = (s: Save) => s.game.plan ? s.game.traces : s.game.traces - price * getSkills(s.owned).length
 // Starting a voyage freezes its mask even before the first decision.
 export const active = (s: Save) => !s.game.end && (!!s.started || s.game.history.length > 0)
-export function purchase(s: Save, index: number) {
-  if (
-    active(s) ||
-    !Number.isInteger(index) ||
-    index < 0 ||
-    index >= skills.length ||
-    learned(s.owned, index) ||
-    balance(s) < price
-  )
-    return false
-  s.owned |= 1 << index
-  // Do not rewrite completed journeys when learning on shore.
-  if (!s.game.history.length) s.game = { ...s.game, mask: s.owned }
-  return true
-}
 const oldMask = (n: number) => (n >= 1 ? 1 : 0) | (n >= 2 ? 2 : 0) | (n >= 4 ? 4 : 0)
 
 export function migrate(text: string, owned?: number): Save {
@@ -79,7 +65,7 @@ export function importOnce(s: Save, text: string) {
 }
 
 function restore(raw: Record<string, unknown>): Save {
-  if ((raw.version !== version && raw.version !== fixedDCVersion && raw.version !== rimVersion && raw.version !== cargoVersion && raw.version !== miheVersion && raw.version !== diceVersion && raw.version !== classic && raw.version !== priorVersion) ||
+  if ((raw.version !== version && raw.version !== difficultyVersion && raw.version !== fixedDCVersion && raw.version !== rimVersion && raw.version !== cargoVersion && raw.version !== miheVersion && raw.version !== diceVersion && raw.version !== classic && raw.version !== priorVersion) ||
       typeof raw.code !== 'string' || !raw.code.startsWith(raw.version + '/')) throw Error()
   const game = replay(raw.code)
   const owned = raw.owned
@@ -89,12 +75,13 @@ function restore(raw: Record<string, unknown>): Save {
     owned < 0 ||
     owned > 7 ||
     (owned & game.mask) !== game.mask ||
-    getSkills(owned).length > game.traces
+    (!game.plan && getSkills(owned).length > game.traces)
   )
     throw Error()
   const imported = ['0.1.1', '0.1.2', '0.1.3', '0.1.4'].find((x) => x === raw.imported)
   return {
     game,
+    runId: typeof raw.runId === 'string' && /^[a-f0-9]{32}$/.test(raw.runId) ? raw.runId : undefined,
     awards: Array.isArray(raw.awards) ? raw.awards.filter(i => Number.isInteger(i) && i >= 0 && i < 7) : [],
     owned,
     // Old files opened on the intro automatically. A dismissed intro or any
@@ -108,13 +95,16 @@ function restore(raw: Record<string, unknown>): Save {
     last: typeof raw.last === 'string' ? raw.last : '',
   }
 }
+export function currentSlot() {
+  try { return !protect && localStorage.getItem(name) === lastWritten } catch { return true }
+}
 let lastWritten: string | null = null,
   protect = false
 export function read(): Save {
   try {
     lastWritten = localStorage.getItem(name)
     if (lastWritten !== null) return restore(JSON.parse(lastWritten))
-    for (const v of [fixedDCVersion, rimVersion, cargoVersion, miheVersion, diceVersion, classic, priorVersion]) {
+    for (const v of [difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, diceVersion, classic, priorVersion]) {
       const value = localStorage.getItem('return2127.' + v)
       if (value === null) continue
       const restored = restore(JSON.parse(value))
@@ -140,6 +130,7 @@ export function save(s: Save) {
   try {
     if (s.game.simulation || protect || localStorage.getItem(name) !== lastWritten) return false
     const text = JSON.stringify({
+      runId: s.runId,
       awards: s.awards,
       version: rulesVersion(s.game),
       code: code(s.game),

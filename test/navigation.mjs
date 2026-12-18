@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { code, options, preview, replay, step, version } from '../src/journey.ts'
+import { code, options, preview, replay, step, difficultyVersion as version } from '../src/journey.ts'
 import { done, has, reached } from '../src/model.ts'
 import { d20 } from '../src/chance.ts'
 import { gainNavigation, navigationActions } from '../src/progression.ts'

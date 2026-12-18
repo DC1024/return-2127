@@ -41,7 +41,7 @@ export function navigationActions(s: State): Partial<Record<TrialKey, Action>> {
   if (s.id === 'FRT-04' && s.route === 'rim' && reachable(s, 'rim') && !has(s, 'navDistressTried')) {
     const tryWithEnergy = (a: Action): Action => (s.stamina ?? 6) < 1 ? { ...a, blocked: '须留 1 点体力承受失败' } : a
     const result: Partial<Record<TrialKey, Action>> = {}
-    if (kit.equipped === 'F') result.X = tryWithEnergy(trial(0, '校验回波（辨频）。',
+    if (kit.equipped === 'F') result.X = tryWithEnergy(trial(0, s.plan ? '使用旧式辨频仪校验回波。' : '校验回波（辨频）。',
       '回波间隔丝毫没变。这是录音，不是有人还活着。我截下能核对的三段回声；要不要绕，还可以再选。', 'navEcho',
       '接收端反复失锁。我从维护口排查了一遍，耗掉一点体力，没能证实信号真假。', true, true))
     result.Y = tryWithEnergy(trial(2, '沿安全绳出舱核对航标。',
@@ -55,7 +55,7 @@ export function navigationActions(s: State): Partial<Record<TrialKey, Action>> {
       remove: ['navEcho'], flags: ['navEchoUsed'] } }
   }
   if (s.id === 'CAR-07' && kit.equipped === 'W' && !has(s, 'navTransferTried')) {
-    return { Z: trial(1, '请值班工头作担保（懂行规）。',
+    return { Z: trial(1, s.plan ? '出示盖章调度牌，请值班工头作担保。' : '请值班工头作担保（懂行规）。',
       '靠工头担保过关。值班工头在「临时转运」一栏签了工号。我独立登船，未额外用油；她的担保只对今天这一班有效。', 'navSponsor',
       '值班工头不愿担保。她把单子推回窗口，单据和原来的转运方案照常可用。', false) }
   }

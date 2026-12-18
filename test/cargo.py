@@ -41,7 +41,7 @@ with sync_playwright() as pw:
         if index == 2:
             assert '原来的重量底联' not in page.inner_text('#story')
         page.click('#review')
-        assert page.input_value('#code') == version + '/2127001/0/0/1/0002/' + sequence
+        assert page.input_value('#code') == version + '/2127001/0/0/1/0000024--/' + sequence
         print(index+1, solution, callback, 'PASS', flush=True)
         page.close()
     old = '0.3.1/2127001/0/0/1/A-CB-AAA-BA-RBB--CA-CC-AA'

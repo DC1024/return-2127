@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { fresh, step, depart, options, replay, preview, code, legAction } from '../src/rules.ts'
 import { schedule } from '../src/schedule.ts'
 import { shipment, has, reachable } from '../src/model.ts'
-import { migrate, importOnce, purchase, balance } from '../src/save.ts'
+import { migrate, importOnce, balance } from '../src/save.ts'
 import { readFileSync } from 'node:fs'
 
 const runs = JSON.parse(readFileSync('evidence/journeys.json', 'utf8')).chosen
@@ -124,18 +124,13 @@ for (const [old, traces, mask] of [
 }
 for (let i = 0; i < 3; i++) {
   const wallet = migrate('0.1.4/2127001/0/0/1/BCAAAA')
-  const atStart = { ...wallet, started: true }
-  assert(!purchase(atStart, i))
+  assert.throws(()=>importOnce({...wallet,started:true},'0.1.4/2127001/0/0/1/BCAAAA'))
   const underway = { ...wallet, game: step(wallet.game, 'B') }
-  assert(!purchase(underway, i))
   assert.equal(balance(underway), 1)
   assert.equal(underway.owned, 0)
-  assert(purchase(wallet, i))
-  assert(!purchase(wallet, i))
-  assert(!purchase(wallet, (i + 1) % 3))
-  assert.equal(wallet.game.mask, 1 << i)
-  assert.equal(wallet.owned, 1 << i)
-  assert.equal(balance(wallet), 0)
+  const learned = migrate('0.1.4/2127001/0/0/1/BCAAAA',1<<i)
+  assert.equal(learned.game.mask,1<<i)
+  assert.equal(learned.owned,1<<i)
 }
 for (const bad of [
   '0.2.0/7/1/4/2/D',
