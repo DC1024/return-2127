@@ -11,9 +11,9 @@ function relief(s:State) {
 
 export function departureHint(s:State, forecast:Action) {
   const net = forecast.fuel ?? 0
-  return '下一跳计入已确定的补给后，' +
-    (net < 0 ? '耗油 ' + -net + ' 格' : net ? '净增 ' + net + ' 格油' : '油量不变') +
-    '，预计余油 ' + (s.fuel + net) + ' 格。额外补给未知' + relief(s) + '。'
+  if (!s.fuel || s.fuel + net < 0) return '下一跳｜燃料不足，暂时无法离港' + relief(s)
+  return '下一跳｜' + (net < 0 ? '净耗 ' + -net + ' 格' : net ? '净增 ' + net + ' 格' : '净耗 0 格') +
+    ' · 预计余油 ' + (s.fuel + net) + ' 格' + relief(s)
 }
 
 export function failureHint(s:State) {

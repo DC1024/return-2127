@@ -78,11 +78,12 @@ with sync_playwright() as pw:
             p = open_game(raw, rules)
             dc = 11 if rules == '0.3.4' else 10 + difficulty
             label = p.inner_text('[data-key=X]')
-            assert f'≥ {dc}' in label and f'{(23-dc)*5}%' in label, label
+            assert 'd20' not in label and '成功率' in label and f'{(23-dc)*5}%' in label, label
             play('X')
             p.reload()
             p.click('#resume')
             verdict = p.inner_text('.verdict')
+            assert f'≥{dc}' in verdict
             assert ('成功' if dc <= 10 else '失败') in verdict, verdict
             saved = p.evaluate("key => JSON.parse(localStorage.getItem(key))", 'return2127.' + version)
             assert saved['code'] == rules + '/' + raw + 'X'

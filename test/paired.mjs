@@ -20,7 +20,7 @@ function run(seed,kit,job,ship){
     let k=task?.key
     if(!k&&awaitingDeparture(s)){
       const forecast=legAction(s,true)
-      assert(departureHint(s,forecast).includes('未知'))
+      assert(!departureHint(s,forecast).includes('未知'))
       k='-'
     }
     if(!k){

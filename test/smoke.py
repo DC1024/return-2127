@@ -231,7 +231,7 @@ with sync_playwright() as pw:
                 p.keyboard.press('a')
             target='[data-key=D]' if skill else '[data-key=C]'
             label=p.inner_text(target)
-            assert ('95% · d20 ≥ 2' if skill else '80% · d20 ≥ 5') in label,label
+            assert ('成功率 95%' if skill else '成功率 80%') in label,label
             assert '失败无收益' not in label
             if skill: assert '（航港调度解锁）' in label
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')

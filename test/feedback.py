@@ -28,7 +28,7 @@ def sky(p):
 
 def roll(p, mode, key, expect, reduced=False, stall=0):
     target = '[data-key='+key+']'
-    assert 'd20' in p.inner_text(target)
+    assert '成功率' in p.inner_text(target) and 'd20' not in p.inner_text(target)
     # Observe the frames between input and reveal, not just the presence of SVG.
     p.evaluate("""stall => {
         const frames = window.framesSeen = []
@@ -103,7 +103,7 @@ with sync_playwright() as pw:
     p.click('#theme')
     p.click('#close')
     assert p.get_attribute('html','data-theme')=='day'
-    roll(p,'click','C','掷出 3 需要 ≥5 失败')
+    roll(p,'click','C','掷出 3 加成 +0 · 需要 ≥5 失败')
     p.close()
 
     for reduced in (False,True):
@@ -114,7 +114,7 @@ with sync_playwright() as pw:
             a=sky(p)
             p.wait_for_timeout(400)
             assert a and a==sky(p)
-        roll(p,'key' if reduced else 'tap','A','掷出 15 需要 ≥5 成功',reduced)
+        roll(p,'key' if reduced else 'tap','A','掷出 15 加成 +0 · 需要 ≥5 成功',reduced)
         assert p.evaluate("key => JSON.parse(localStorage.getItem(key)).code", 'return2127.' + version).endswith('/A-AA-AAA-A')
         p.close()
 
@@ -131,7 +131,7 @@ with sync_playwright() as pw:
         assert p.input_value('#dice-mode')==setting
         p.click('#close')
         if setting=='full':
-            roll(p,'click','A','掷出 15 需要 ≥5 成功',stall=820)
+            roll(p,'click','A','掷出 15 加成 +0 · 需要 ≥5 成功',stall=820)
         else:
             p.keyboard.press('a')
             assert not p.locator('.rolling').count()
@@ -140,7 +140,7 @@ with sync_playwright() as pw:
 
     for w,h in [(320,568),(1280,720)]:
         p=load(w,h,'1/3/7/0/B-BCBA-CCB-ACA-CAR-BC-')
-        roll(p,'key','B','掷出 2 需要 ≥6 失败')
+        roll(p,'key','B','掷出 2 加成 +0 · 需要 ≥6 失败')
         assert p.eval_on_selector('.report dl','el=>getComputedStyle(el).display')=='grid'
         assert '航行事故' in p.inner_text('.report')
         if w==320: p.screenshot(path=proof/'2127-dice-result.png')

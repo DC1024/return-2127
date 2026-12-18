@@ -113,7 +113,7 @@ function theme() {
   set('theme', svg(icon) + '<span>' + mode + '模式</span>')
 }
 function departureChoices(a: Action) {
-  return '<p>' + departureHint(s,a) + '</p><div id="choices">' + renderAction(a,-1) + '</div>'
+  return '<aside class="forecast">' + departureHint(s,a) + '</aside><div id="choices">' + renderAction(a,-1) + '</div>'
 }
 function renderAction(a: Action, i: number | TrialKey) {
   const delta = preview(s, a)
@@ -144,15 +144,15 @@ function renderAction(a: Action, i: number | TrialKey) {
       ) +
       (a.blocked
         ? ''
-        : (a.dc ? mark(percent(a) + '%', 'chance') : '') +
+        : (a.dc ? mark('暂不可选') : '') +
           item('体力', Math.min(0, a.stamina || 0)) +
           item('信用点', Math.min(0, a.money || 0)) +
           item('燃料', Math.min(0, a.fuel || 0)))
     : mark(
         guaranteed ? '模拟必过' : a.dc
           ? check
-            ? Math.min(20, 21 - a.dc + bonusFor(s,a.attribute!)) * 5 + '% · d20 + ' + check + ' ≥ ' + a.dc
-            : percent(a) + '% · d20 ≥ ' + a.dc
+            ? '成功率 ' + Math.min(20, 21 - a.dc + bonusFor(s,a.attribute!)) * 5 + '% · ' + check
+            : '成功率 ' + percent(a) + '%'
           : s.id === 'SOS' && i === 1 && !a.fuel
             ? '救援 0%'
             : '',
@@ -250,7 +250,16 @@ function home() {
   window.scrollTo(0, 0)
   $(active(data) ? 'resume' : 'begin').focus({preventScroll:true})
 }
+const compact=$('compact')
+const fullPanel=document.querySelector('header nav')!
+function resourceVisibility() {
+  compact.hidden=onHome || fullPanel.getBoundingClientRect().bottom>0
+}
+window.addEventListener('scroll',resourceVisibility,{passive:true})
+window.addEventListener('resize',resourceVisibility)
 function hud() {
+  compact.textContent='燃油 '+s.fuel+'　·　体力 '+energy(s)+'　·　信用点 '+s.credits
+  resourceVisibility()
   $('field').hidden = !s.plan || !!s.storyGrowth || data.intro || dreamFrame>=0 || !!s.end
   if (s.plan && !s.storyGrowth) {
     const count=tasks(s).filter(t=>energy(s)>=t.cost).length
@@ -389,7 +398,7 @@ function animateRoll(dc: number, reveal: () => void, check = '') {
   const shape = '<svg aria-hidden="true"></svg>'
   set('content', '<div class="rolling">' + shape +
     '<div class="pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
-    '<span>掷骰中　' + (check ? 'd20 + ' + check + '　' : '') + '需要 ≥' + dc + '</span></div>')
+    '<span>掷骰中　' + (check ? '检定 · ' + check + '　' : '') + '需要 ≥' + dc + '</span></div>')
   const box = $('content').querySelector<HTMLElement>('.rolling')!
   const cube = box.querySelector('svg')!
   const paint = rollingDie(cube, gentle ? 0 : Math.max(0, Math.min(258, (box.clientWidth-96)*.52)))
@@ -423,7 +432,7 @@ function verdict(target: HTMLElement = $('content')) {
   if (!roll) return
   const box = document.createElement('div')
   box.className = 'verdict recap' + (roll[3] === '失败' ? ' miss' : '')
-  box.innerHTML = die + '<div><strong>掷出 ' + roll[1] + '</strong><small>' + (roll[4] ? roll[4] + ' · ' : '') + '需要 ≥' + roll[2] + '</small></div><b>' + roll[3] + '</b>'
+  box.innerHTML = die + '<div><strong>掷出 ' + roll[1] + '</strong><small>' + (roll[4] ? roll[4] + ' · ' : '加成 +0 · ') + '需要 ≥' + roll[2] + '</small></div><b>' + roll[3] + '</b>'
   target.prepend(box)
   if (roll[3] === '失败') {
     const detail = document.createElement('p')
@@ -699,7 +708,7 @@ function log(g: State, review = false) {
       (g.progression ? '<br>本局航行配置　' + (g.plan ? describe(g.progression)+(g.storyGrowth?'':'<br>返航日志　'+status(g))+'<br>临行复训　'+(g.plan.review==='-'?'无':attributes[+g.plan.review]+(has(g,'reviewSpent')?' · 已用':' · 未用')) : formatLoadout(g.progression)) : '') +
       '</p><h3>复盘码</h3><input id="code" aria-label="复盘码" readonly value="' +
       code(g) +
-      '"><p>选中复制，可在航程设置里回放。登船不耗油，离港时按当段航况结算。选项显示本回合的资源净变化。</p>' +
+      '"><p>选中复制，可在航程设置里回放。登船不耗油，离港时按当段航况结算。选项显示本回合的资源净变化。检定使用 20 面骰，掷点加上对应加成，达到目标即成功。</p>' +
       (review ? '<p>本次回放不会改写存档或增加航迹。</p>' : '') +
       rows +
       (g.end ? '<h3>' + book[g.id].title + '</h3><p>' + ending(g).replaceAll('\n', '<br>') + '</p>' : '') +
