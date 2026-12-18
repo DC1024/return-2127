@@ -403,3 +403,9 @@ dialog .entry .row{flex-wrap:wrap}
   .epilogue .actions{gap:6px}
   .epilogue .actions button{flex:auto;padding-inline:5px;font-size:14px}
 }
+
+.nav-presets { display:flex; flex-wrap:wrap; gap:.4rem; margin:.5rem 0; }
+.nav-presets button[aria-pressed="true"] { border-color:var(--accent); box-shadow:inset 0 -2px currentColor; }
+.nav-stat { display:grid; grid-template-columns: minmax(4.25rem,1fr) 2.75rem 2rem 2.75rem; align-items:center; gap:.4rem; margin:.45rem 0; }
+.nav-stat output { text-align:center; font-variant-numeric:tabular-nums; }
+.nav-unlocked { margin:.75rem 0; }

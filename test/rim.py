@@ -61,7 +61,7 @@ with sync_playwright() as pw:
         if mobile:
             page.wait_for_timeout(550)
         hit('#review')
-        assert page.input_value('#code') == version + '/2127001/0/0/1/' + sequence
+        assert page.input_value('#code') == version + '/2127001/0/0/1/0002/' + sequence
         print(mode, scene, relay, 'PASS', flush=True)
         page.close()
 

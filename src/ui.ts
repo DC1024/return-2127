@@ -1,6 +1,8 @@
 import { rollingDie } from './d20.ts'
 import { starlight } from './starlight.ts'
 import { report, paintReport } from './report.ts'
+import { attributes, defaultLoadout, formatLoadout, gainNavigation, navigation, navigationActions } from './progression.ts'
+import type { Loadout, NavSkill, TrialKey } from './progression.ts'
 import {
   levels,
   places,
@@ -21,7 +23,7 @@ import {
 import type { State, Portrait, Scene, Action, Difficulty } from './model.ts'
 import {
   step,
-  options,
+  actionFor,
   code,
   replay,
   fresh,
@@ -43,7 +45,7 @@ import {
 import { book } from './text.ts'
 import { rate } from './chance.ts'
 import { harbor } from './terminal.ts'
-import { active, read, save, balance, purchase, migrate, canImport, importOnce } from './save.ts'
+import { active, read, save, balance, purchase, migrate, canImport, importOnce, navigationCatalog, unlockNavigation } from './save.ts'
 import { panorama, portrait } from './art.ts'
 import { chime, unlock, finish, cancelCue } from './audio.ts'
 
@@ -55,6 +57,10 @@ let s = data.game,
   frame = 0,
   timer = 0,
   stored = true
+let unlockNotice = ''
+let nextKit = defaultLoadout()
+let draftKit = defaultLoadout()
+const copyKit = (kit: Loadout): Loadout => ({ equipped: kit.equipped, points: [...kit.points] })
 const father = '「七号泊位靠墙那盏灯又坏了。你回来，走亮着的那边。」'
 const svg = (path: string) => '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="' + path + '"/></svg>'
 const nextIcon = svg('M7 4l6 6-6 6')
@@ -94,7 +100,7 @@ function theme() {
     : 'M14 10a4 4 0 1 1-8 0 4 4 0 1 1 8 0M10 1v3m0 12v3M1 10h3m12 0h3M3.5 3.5l2 2m9 9 2 2m0-13-2 2m-9 9-2 2'
   set('theme', svg(icon) + '<span>' + mode + '模式</span>')
 }
-function renderAction(a: Action, i: number) {
+function renderAction(a: Action, i: number | TrialKey) {
   const delta = preview(s, a)
   const item = (label: string, n: number) =>
     n
@@ -108,7 +114,8 @@ function renderAction(a: Action, i: number) {
         '</em>'
       : ''
   const fail = a.miss && preview(s, a.miss)
-  const key = i === -1 ? '↗' : 'ABCDR'[i]
+  const key = typeof i === 'string' ? i : i === -1 ? '↗' : 'ABCDR'[i]
+  const check = a.attribute === undefined ? '' : attributes[a.attribute] + ' +' + (s.progression?.points[a.attribute] ?? 0)
   const control = i === -1 ? 'id="depart"' : 'data-key="' + key + '"'
   const warn = (d: NonNullable<typeof delta>) =>
     d.ending.startsWith('FAIL') ? '航程中断' : s.fuel + d.fuel === 0 ? '燃油即将归零' : ''
@@ -126,7 +133,9 @@ function renderAction(a: Action, i: number) {
           item('燃料', Math.min(0, a.fuel || 0)))
     : mark(
         a.dc
-          ? percent(a) + '% · d20 ≥ ' + a.dc
+          ? check
+            ? Math.min(20, 21 - a.dc + s.progression!.points[a.attribute!]) * 5 + '% · d20 + ' + check + ' ≥ ' + a.dc
+            : percent(a) + '% · d20 ≥ ' + a.dc
           : s.id === 'SOS' && i === 1 && !a.fuel
             ? '救援 0%'
             : '',
@@ -139,7 +148,8 @@ function renderAction(a: Action, i: number) {
       item(fail && delta.traces !== fail.traces ? '成功航迹' : '航迹', delta.traces) +
       cost(delta, fail ? '成功后' : '') +
       (fail
-        ? item('失败燃料', fail.fuel !== delta.fuel ? fail.fuel : 0) +
+        ? item('失败体力', fail.stamina !== delta.stamina ? fail.stamina : 0) +
+          item('失败燃料', fail.fuel !== delta.fuel ? fail.fuel : 0) +
           item('失败信用点', fail.credits !== delta.credits ? fail.credits : 0) +
           item('失败航迹', fail.traces !== delta.traces ? fail.traces : 0) +
           cost(fail, '失败即') +
@@ -147,7 +157,7 @@ function renderAction(a: Action, i: number) {
         : '')
   return (
     '<button class="choice' +
-    (i === 3 ? ' special' : '') +
+    (i === 3 || typeof i === 'string' ? ' special' : '') +
     '" ' +
     control +
     (delta ? '' : ' disabled') +
@@ -182,7 +192,7 @@ function menu() {
   set('checkpoint', inProgress
     ? '<span>第 ' + s.station + ' 站</span><i aria-hidden="true"></i><span>' + difficultyNames[s.difficulty] + '</span>'
     : '<small>暂无进行中的航程</small>')
-  $('hint').textContent = inProgress ? '航程进行中，专长仅可查看' : '专长仅在开航前分配'
+  $('hint').textContent = inProgress ? '本局配置已锁定；可为下一局配装' : '下局：' + formatLoadout(nextKit)
   document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(button => {
     const index = Number(button.dataset.mode)
     button.setAttribute('aria-pressed', String(index === nextDifficulty))
@@ -243,7 +253,7 @@ function hud() {
     '第 ' +
     num(s.station) +
     ' 站 · ' +
-    num(s.history.length) +
+    num(s.history.filter(h => !h.side).length) +
     ' 回合 · ' +
     (stored ? '已自动保存' : '仅本页保存')
 }
@@ -300,7 +310,7 @@ function scene(
   portrait($('face') as HTMLCanvasElement, face)
 }
 // Read the committed record only. The presentation never samples a die.
-const rollLine = /^d20 掷出 (\d+) · 需 ≥ (\d+) · (成功|失败)。/
+const rollLine = /^d20 掷出 (\d+) · 需 ≥ (\d+) · (成功|失败)(?:〔([^〕]+)〕)?。/
 const die = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2 44 13V35L24 46 4 35V13Z M4 13 24 9 44 13 37 33 24 46 11 33 4 13 M11 33 24 9 37 33Z M24 2V9 M4 35 11 33 M44 35 37 33"/></svg>'
 let rolling = false
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -313,12 +323,12 @@ try {
 
 // The roll has already been committed. Only advance the presentation on
 // visible frames, never spending its duration on loading or a stalled tab.
-function animateRoll(dc: number, reveal: () => void) {
+function animateRoll(dc: number, reveal: () => void, check = '') {
   const gentle = diceMode === 'auto' && reduceMotion.matches
   const shape = '<svg aria-hidden="true"></svg>'
   set('content', '<div class="rolling">' + shape +
     '<div class="pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
-    '<span>掷骰中　需要 ≥' + dc + '</span></div>')
+    '<span>掷骰中　' + (check ? 'd20 + ' + check + '　' : '') + '需要 ≥' + dc + '</span></div>')
   const box = $('content').querySelector<HTMLElement>('.rolling')!
   const cube = box.querySelector('svg')!
   const paint = rollingDie(cube, gentle ? 0 : Math.max(0, Math.min(258, (box.clientWidth-96)*.52)))
@@ -352,7 +362,7 @@ function verdict(target: HTMLElement = $('content')) {
   if (!roll) return
   const box = document.createElement('div')
   box.className = 'verdict recap' + (roll[3] === '失败' ? ' miss' : '')
-  box.innerHTML = die + '<div><strong>掷出 ' + roll[1] + '</strong><small>需要 ≥' + roll[2] + '</small></div><b>' + roll[3] + '</b>'
+  box.innerHTML = die + '<div><strong>掷出 ' + roll[1] + '</strong><small>' + (roll[4] ? roll[4] + ' · ' : '') + '需要 ≥' + roll[2] + '</small></div><b>' + roll[3] + '</b>'
   target.prepend(box)
 }
 let dreamFrame = -1
@@ -361,6 +371,8 @@ function show() {
   window.clearTimeout(timer)
   persist()
   hud()
+  $('nav-notice').hidden = !unlockNotice
+  $('nav-notice').textContent = unlockNotice
   document.querySelector<HTMLElement>('.scene')!.hidden = !!s.end
   $('content').classList.toggle('finished', !!s.end)
   $('content').dataset.event = data.intro
@@ -443,7 +455,10 @@ function show() {
   } else {
     const card = encounter(s)
     const pause = rest(s)
-    const choices = card.options.map(renderAction).join('') + (pause ? renderAction(pause, 4) : '')
+    const trial = navigationActions(s)
+    const choices = card.options.map(renderAction).join('') +
+      (['X', 'Y', 'Z', 'V'] as const).flatMap(key => trial[key] ? [renderAction(trial[key], key)] : []).join('') +
+      (pause ? renderAction(pause, 4) : '')
     scene(
       card.scene,
       card.face,
@@ -462,9 +477,17 @@ function advance() {
 }
 function choose(key: string) {
   if (onHome || rolling || dreamFrame >= 0 || data.intro || s.end || panel.open) return
-  const action = key === 'R' ? rest(s) : options(s)['ABCD'.indexOf(key)]
+  const action = actionFor(s, key)
   if (!action || !preview(s, action)) return
+  const prior = s
   s = step(s, key)
+  unlockNotice = ''
+  const skill = gainNavigation(prior, s)
+  if (skill) {
+    const saved = unlockNavigation(skill)
+    if (saved.isNew) unlockNotice = '已解锁「' + navigation[skill] + '」。下次出航可在配装里携带。' +
+      (saved.stored ? '' : '此浏览器未保存该解锁，本页内可用。')
+  }
   if (s.end) {
     data.last = code(s)
   }
@@ -494,7 +517,7 @@ function choose(key: string) {
     rolling = true
     persist()
     document.querySelector('header')!.inert = true
-    animateRoll(action.dc, reveal)
+    animateRoll(action.dc, reveal, action.attribute === undefined ? '' : attributes[action.attribute])
   } else reveal()
 }
 function modal(title: string, body: string) {
@@ -547,7 +570,7 @@ function log(g: State, review = false) {
         '　' +
         h.action +
         '<br>' +
-        h.result.replace(rollLine, '掷出 $1　需要 ≥$2　$3。') +
+        h.result.replace(rollLine, (_, die, dc, outcome, check) => '掷出 ' + die + (check ? ' · ' + check : '') + '　需要 ≥' + dc + '　' + outcome + '。') +
         '</p><div class="row">' +
         places[h.station] +
         (h.arrival ? ' → ' + places[h.arrival] : '') +
@@ -570,7 +593,7 @@ function log(g: State, review = false) {
       '　·　种子 ' +
       g.seed +
       '　·　' +
-      g.history.length +
+      g.history.filter(h => !h.side).length +
       ' 回合</div><p>撤离年份　2127 年</p><h3>父亲的留言</h3><p>' +
       father +
       '</p>' +
@@ -578,6 +601,8 @@ function log(g: State, review = false) {
       (gear.length ? '<p>随身记录　' + gear.join('、') + '</p>' : '') +
       '<p>本局专长　' +
       (getSkills(g.mask).join('、') || '暂无') +
+      (g.progression ? '<br>本局航行配置　' + formatLoadout(g.progression) : '') +
+      (has(g, 'navEcho') ? '<br>本局记录　回波记录（本版保留，不可在转运港核销）' : '') +
       '</p><h3>复盘码</h3><input id="code" aria-label="复盘码" readonly value="' +
       code(g) +
       '"><p>选中复制，可在航程设置里回放。登船不耗油，抵达下一站才扣一格航行燃料。选项显示本回合的资源净变化。</p>' +
@@ -665,6 +690,40 @@ function training(notice = '') {
       '</div>',
   )
 }
+function loadoutPanel() {
+  const catalog = navigationCatalog()
+  const equipped = draftKit.equipped
+  const sum = draftKit.points.reduce((a, b) => a + b, 0)
+  const readings = (['F', 'W'] as const).map(skill =>
+    '<button class="secondary" data-nav-skill="' + skill + '" aria-pressed="' + (equipped === skill) + '"' +
+    (catalog.has(skill) ? '' : ' disabled') + '>' + navigation[skill] +
+    (catalog.has(skill) ? '' : ' · 未解锁') + '</button>').join('')
+  const presets = [
+    { label: '技术 2', value: '200' }, { label: '交涉 2', value: '020' },
+    { label: '耐力 2', value: '002' }, { label: '技术 1 + 交涉 1', value: '110' },
+  ].map(x => '<button class="secondary" data-nav-preset="' + x.value + '" aria-pressed="' +
+    (draftKit.points.join('') === x.value) + '">' + x.label + '</button>').join('')
+  const rows = attributes.map((label, i) =>
+    '<div class="nav-stat"><b>' + label + '</b><button class="secondary" aria-label="' + label +
+    '减一点" data-nav-minus="' + i + '"' + (draftKit.points[i] > 0 ? '' : ' disabled') + '>−</button><output>' +
+    draftKit.points[i] + '</output><button class="secondary" aria-label="' + label +
+    '加一点" data-nav-plus="' + i + '"' + (draftKit.points[i] < 2 && sum < 2 ? '' : ' disabled') + '>＋</button></div>').join('')
+  modal('新航程配装',
+    (active(data) ? '<p>当前航程不变。' + (s.progression ? '本局：' + formatLoadout(s.progression) : '这局按旧规则继续。') + '</p>' : '') +
+    '<h3>航行专长 · 最多携带 1 项</h3><p>剧情达成后解锁，不花航迹。与原有三项商店专长分开。</p>' +
+    '<div class="nav-presets"><button class="secondary" data-nav-skill="" aria-pressed="' + !equipped + '">不携带</button>' + readings + '</div>' +
+    '<p>辨频：跟夏岚识破假信标。懂行规：凭正式工票拆账并完成转运。</p>' +
+    '<h3>航行属性 · 共 2 点</h3><p>只影响少数新行动的检定。耐力不增加体力。</p>' +
+    '<div class="nav-presets">' + presets + '</div>' + rows +
+    '<p id="points-left" role="status">剩余 ' + (2 - sum) + ' 点</p>' +
+    '<div class="actions">' + btn('nav-save', '保存下局配置', true) + btn('back', '取消') + '</div>')
+  ;($('nav-save') as HTMLButtonElement).disabled = sum !== 2
+}
+function repaintLoadout(selector: string) {
+  loadoutPanel()
+  ;(panel.querySelector(selector + ':not(:disabled)') as HTMLButtonElement | null)?.focus()
+}
+
 function transfer() {
   if (!canImport(data)) return
   modal(
@@ -733,10 +792,10 @@ function settings() {
       balance(data) +
       '</p><p>首页难度只用于新航程。简单、普通、困难的随机补给机会分别为 75%、50%、25%。每站只判一次，深空不能买油。已约定的工钱、凭证与人情另算。</p><p>体力上限 6。抵达第 2、3、5、7 站恢复 1。剩余不超过 2 点时可按 R 放弃普通机会，休息恢复 3 点。</p><p>掷出点数达到门槛即成功。失败仍扣标明的付出。必成行动不掷骰，执行成功也可能有代价。</p><p>每次抵达或中断后获得 1 点航迹。每项专长花费 1 点，仅在开航前学习。</p><div class="actions">' +
       (!onHome ? btn('toMenu', '返回首页') : s.end ? btn('result', '查看结局') : '') +
-      btn('manage', '航迹与专长') +
+      btn('manage', '航迹与专长') + btn('loadout-next', '下局配装') +
       (canImport(data) ? btn('transfer', '迁移旧档') : '') +
       '</div>' +
-      '<p>点击行动或按 A / B / C / D。燃料见底后只有一次行动，仍无油就中断。可以购油或核销有效凭证。船队援助和维修工单需要相应条件，每局各限一次。信用点用完仍可航行。</p>' +
+      '<p>点击行动或按 A / B / C / D（新检定可按 X / Y / Z）。燃料见底后只有一次行动，仍无油就中断。可以购油或核销有效凭证。船队援助和维修工单需要相应条件，每局各限一次。信用点用完仍可航行。</p>' +
       '<h3>回放记录</h3><p>复盘不发放航迹。旧版输入保留原判定。续档码中「!」前为旧航程，之后体力从 6 点起算。</p><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2 或 v0.3 复盘码"><div class="actions">' +
       btn('watch', '读取复盘码') +
       (data.last ? btn('last', '上局记录') : '') +
@@ -765,7 +824,10 @@ function start(seed: number) {
   frame = 0
   dreamFrame = -1
   data.started = true
-  s = fresh(seed, s.traces, data.owned, nextDifficulty)
+  unlockNotice = ''
+  const chosen = copyKit(nextKit)
+  if (chosen.equipped && !navigationCatalog().has(chosen.equipped)) chosen.equipped = ''
+  s = fresh(seed, s.traces, data.owned, nextDifficulty, chosen)
   data.intro = true
   enter()
 }
@@ -775,7 +837,7 @@ function confirmStart(seed: number) {
     (active(data) ? '<p>第 ' + s.station + ' 站 · ' + difficultyNames[s.difficulty] + ' 的进度将被覆盖，无法继续。航迹和已学专长保留。</p>' : '') +
     '<p>新航程 · ' + difficultyNames[nextDifficulty] + ' · 种子 ' +
       seed +
-      '。开始后难度和专长立即锁定。</p><div class="actions">' +
+      '。开始后难度和配装立即锁定。<br>' + formatLoadout(nextKit) + '</p><div class="actions">' +
       btn('back', '取消') +
       btn('confirm', '确认重开', true) +
       '</div>',
@@ -820,6 +882,24 @@ document.addEventListener('click', (e) => {
     }
     return
   }
+  if (button.dataset.navSkill !== undefined) {
+    const equip = button.dataset.navSkill as NavSkill | ''
+    if (!equip || navigationCatalog().has(equip)) draftKit.equipped = equip
+    repaintLoadout('[data-nav-skill="' + equip + '"]')
+    return
+  }
+  if (button.dataset.navPreset) {
+    draftKit.points = button.dataset.navPreset.split('').map(Number) as Loadout['points']
+    repaintLoadout('[data-nav-preset="' + button.dataset.navPreset + '"]')
+    return
+  }
+  if (button.dataset.navMinus !== undefined || button.dataset.navPlus !== undefined) {
+    const attr = Number(button.dataset.navMinus ?? button.dataset.navPlus)
+    if (attr >= 0 && attr < 3 && !button.disabled)
+      draftKit.points[attr] += button.dataset.navMinus !== undefined ? -1 : 1
+    repaintLoadout('[data-nav-' + (button.dataset.navMinus !== undefined ? 'minus' : 'plus') + '="' + attr + '"]')
+    return
+  }
   if (button.dataset.learn !== undefined) {
     const index = Number(button.dataset.learn)
     if (purchase(data, index)) {
@@ -846,6 +926,17 @@ document.addEventListener('click', (e) => {
     case 'home':
     case 'toMenu':
       home()
+      break
+    case 'loadout':
+    case 'loadout-next':
+      draftKit = copyKit(nextKit)
+      loadoutPanel()
+      break
+    case 'nav-save':
+      if (draftKit.points.reduce((a, b) => a + b, 0) !== 2) break
+      nextKit = copyKit(draftKit)
+      panel.close()
+      if (onHome) menu()
       break
     case 'lessons':
     case 'skills':
@@ -881,6 +972,7 @@ document.addEventListener('click', (e) => {
       break
     case 'depart':
       if (awaitingDeparture(s) && !panel.open) {
+        unlockNotice = ''
         s = depart(s)
         if (s.station === 4 && dream(s)) dreamFrame = 0
         show()
@@ -942,7 +1034,7 @@ document.addEventListener('keydown', (e) => {
     !e.ctrlKey &&
     !e.altKey &&
     !e.metaKey &&
-    /^[a-dr]$/i.test(e.key) &&
+    /^[a-drxyzv]$/i.test(e.key) &&
     !panel.open
   )
     {

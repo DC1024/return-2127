@@ -5,14 +5,17 @@ import * as core from './rules.ts'
 import { card } from './events.ts'
 import { has, port, learned, skills, shipment, payable } from './model.ts'
 import type { Action, State, Difficulty } from './model.ts'
-import { d20, supplied } from './chance.ts'
+import { d20, navigationD20, supplied } from './chance.ts'
+import { attributes, defaultLoadout, navigationActions, packLoadout, unpackLoadout } from './progression.ts'
+import type { Loadout, TrialKey } from './progression.ts'
 export { awaitingDeparture, boarded, firstLeg } from './rules.ts'
 
-export const version = '0.3.3'
+export const version = '0.3.4'
+export const rimVersion = '0.3.3'
 export const cargoVersion = '0.3.2'
 export const miheVersion = '0.3.1'
 export const previous = '0.3.0'
-export const rulesVersion = (s: State) => s.rimArc ? version : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
+export const rulesVersion = (s: State) => s.progression ? version : s.rimArc ? rimVersion : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
 export function ending(s: State) {
   const body = core.ending(s)
   if (!s.miheArc || s.end !== 'earth') return body
@@ -21,8 +24,8 @@ export function ending(s: State) {
 }
 export const capacity = 6
 export const energy = (s: State) => s.stamina ?? capacity
-export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1): State {
-  return { ...core.fresh(seed, start, mask, difficulty), miheArc: true, cargoArc: true, rimArc: true, stamina: capacity }
+export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1, loadout: Loadout = defaultLoadout()): State {
+  return { ...core.fresh(seed, start, mask, difficulty), miheArc: true, cargoArc: true, rimArc: true, progression: unpackLoadout(packLoadout(loadout)), stamina: capacity }
 }
 export function legAction(s: State): Action {
   const n = s.station + 1
@@ -194,6 +197,10 @@ export function encounter(s: State) {
   }
   if (id === 'EXL-05' && has(s, 'shuttle'))
     c.body += ' 穿梭艇乘客托弥禾留了两枚燃料芯，提醒巡逻风险时可以带走。'
+  if (s.progression && id === 'FRT-04' && has(s, 'navEcho'))
+    c.body += '\n回波记录已存下。抵达转运港时可交给值班员核验。'
+  if (s.progression && id === 'CAR-07' && has(s, 'navTransferTried'))
+    c.body += '\n这班的担保没有办成，窗口仍可办理原有的转运方案。'
   c.options = ops
     .filter((a) => a.skill === undefined || learned(s.mask, a.skill))
     .map((a, i) => {
@@ -243,7 +250,7 @@ export function rest(s: State): Action | undefined {
   }
 }
 export function preview(s: State, a: Action) {
-  if (a.blocked) return null
+  if (a.blocked || (a.attribute !== undefined && a.miss && energy(s) + (a.miss.stamina ?? 0) < 0)) return null
   const d = core.preview(s, a)
   const stamina = Math.min(capacity - energy(s), a.stamina ?? 0)
   return !d || energy(s) + stamina < 0 ? null : { ...d, stamina }
@@ -260,15 +267,21 @@ export function depart(s: State) {
   if (!core.awaitingDeparture(s) || !s.fuel || s.end) throw Error('不可离港')
   return commit(s, legAction(s), '-')
 }
+export function actionFor(s: State, key: string) {
+  return key === 'R' ? rest(s) : /^[XYZV]$/.test(key) ? navigationActions(s)[key as TrialKey] : options(s)['ABCD'.indexOf(key)]
+}
 export function step(s: State, key: string) {
-  const a = key === 'R' ? rest(s) : options(s)['ABCD'.indexOf(key)]
-  if (!a || key.length !== 1 || !preview(s, a)) throw Error('行动不可用')
+  const a = key.length === 1 && actionFor(s, key)
+  if (!a || !preview(s, a)) throw Error('行动不可用')
   if (!a.dc || !a.miss) return commit(s, a, key)
-  const die = d20(s),
-    ok = die >= a.dc,
-    outcome = ok ? a : a.miss
+  const attribute = a.attribute
+  const bonus = attribute === undefined ? 0 : s.progression!.points[attribute]
+  const die = attribute === undefined ? d20(s) : navigationD20(s)
+  const ok = die + bonus >= a.dc
+  const outcome = ok ? a : a.miss
   const result =
-    'd20 掷出 ' + die + ' · 需 ≥ ' + a.dc + ' · ' + (ok ? '成功' : '失败') + '。' + outcome.result
+    'd20 掷出 ' + die + ' · 需 ≥ ' + a.dc + ' · ' + (ok ? '成功' : '失败') +
+    (attribute === undefined ? '' : '〔' + attributes[attribute] + ' +' + bonus + '＝' + (die + bonus) + '〕') + '。' + outcome.result
   return commit(s, { ...outcome, result }, key)
 }
 
@@ -282,26 +295,26 @@ function upgrade(old: State): State {
 export function code(s: State) {
   const n = s.upgradedAt ?? 0
   const prefix = n ? core.code({ ...s, sequence: s.sequence.slice(0, n) }).split('/')[5] + '!' : ''
-  return [rulesVersion(s), s.seed, s.start, s.mask, s.difficulty, prefix + s.sequence.slice(n)].join('/')
+  return [rulesVersion(s), s.seed, s.start, s.mask, s.difficulty, ...(s.progression ? [packLoadout(s.progression)] : []), prefix + s.sequence.slice(n)].join('/')
 }
 export function replay(raw: string): State {
   const text = raw.trim()
-  if (![version, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
+  if (![version, rimVersion, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
   const fields = text.split('/')
-  if (
-    fields.length !== 6 ||
-    !/^(?:[ABCD-]+(?:~[ABCD-]*)?!)?[ABCDR-]*$/.test(fields[5]) ||
-    fields[5].length > 160
-  )
+  const upgraded = fields[0] === version
+  const moves = fields.at(-1)!
+  if (fields.length !== (upgraded ? 7 : 6) || moves.length > 160 ||
+    !(upgraded ? /^[ABCDRXYZV-]*$/ : /^(?:[ABCD-]+(?:~[ABCD-]*)?!)?[ABCDR-]*$/).test(moves))
     throw Error('复盘格式错误')
-  const [prefix, seq] = fields[5].includes('!') ? fields[5].split('!') : ['', fields[5]]
+  const [prefix, seq] = moves.includes('!') ? moves.split('!') : ['', moves]
   const base = ['0.2.2', ...fields.slice(1, 5), prefix].join('/')
   let s = upgrade(core.replay(base))
   if (fields[0] !== previous) {
     if (prefix) throw Error('旧局请使用原版复盘码')
     s.miheArc = true
-    if (fields[0] === version || fields[0] === cargoVersion) s.cargoArc = true
-    if (fields[0] === version) s.rimArc = true
+    if (upgraded || fields[0] === rimVersion || fields[0] === cargoVersion) s.cargoArc = true
+    if (upgraded || fields[0] === rimVersion) s.rimArc = true
+    if (upgraded) s.progression = unpackLoadout(fields[5])
   }
   for (const key of seq) s = key === '-' ? depart(s) : step(s, key)
   return s

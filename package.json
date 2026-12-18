@@ -1,12 +1,12 @@
 {
   "name": "return-2127",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "check": "tsc --noEmit",
-    "test": "node test/coverage.mjs && node test/audit.mjs && node test/journey.mjs && node test/rim.mjs",
+    "test": "node test/coverage.mjs && node test/audit.mjs && node test/journey.mjs && node test/rim.mjs && node test/navigation.mjs",
     "smoke": "python test/smoke.py",
     "pages": "npm run build && node -e \"require('node:fs').copyFileSync('2127-v'+require('./package.json').version+'.html','docs/index.html')\""
   },

@@ -81,7 +81,7 @@ with sync_playwright() as pw:
     p.tap('#close')
     p.tap('[data-mode="2"]')
     p.tap('#begin')
-    assert state()['started'] and state()['code']==current+'/42/4/1/2/'
+    assert state()['started'] and state()['code']==current+'/42/4/1/2/0002/'
     locked('#training')
     p.tap('#skip')
     assert p.get_attribute('#content','data-event')=='MAIN-01'
@@ -119,7 +119,7 @@ with sync_playwright() as pw:
     p.tap('[data-mode="0"]')
     p.tap('#begin')
     p.tap('#confirm')
-    assert state()['code'].endswith('/4/1/0/') and state()['intro']
+    assert state()['code'].endswith('/4/1/0/0002/') and state()['intro']
     p.close()
     print('PASS preflight purchase, lock every entry, cancel, continue, log and confirmed overwrite')
 

@@ -66,7 +66,7 @@ export function schedule(s: State) {
   if (n === 7 && cargo && !d('CAR-08') && count >= 1) return 'CAR-08'
   if (count >= [0, 3, 3, 3, 3, 2, 2, 2][n]) return ''
   const bag: { id: string; w: number }[] = []
-  const recent = s.history.slice(-2).map((x) => topics[x.id])
+  const recent = s.history.filter(x => !x.side).slice(-2).map((x) => topics[x.id])
   const stock = s.stamina === undefined || supplied(s)
   const add = (id: string, w: number, condition = true) => {
     if (!stock && ['RES-01','RES-03','RES-04','RES-08','RES-09','RES-10','SPC-02'].includes(id)) return

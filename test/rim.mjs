@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { code, encounter, ending, fresh, preview, replay, step, version } from '../src/journey.ts'
+import { code, encounter, ending, fresh, preview, replay, step, rimVersion as version } from '../src/journey.ts'
 import { has } from '../src/model.ts'
 
 const paths = [

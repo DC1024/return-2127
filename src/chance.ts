@@ -14,7 +14,9 @@ function draw(seed: number, index: number, stream: number, faces: number) {
     key = (key + 1) >>> 0
   }
 }
-export const d20 = (s: State) => draw(s.seed, s.history.length, 0xd200abcd, 20)
+const committedTurns = (s: State) => s.progression ? s.history.filter(h => !h.side).length : s.history.length
+export const d20 = (s: State) => draw(s.seed, committedTurns(s), 0xd200abcd, 20)
+export const navigationD20 = (s: State) => draw(s.seed, committedTurns(s), 0xd2009b11, 20)
 export const rate = [75, 50, 25]
 export const supplied = (s: State) =>
   s.station >= 1 &&
