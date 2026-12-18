@@ -72,3 +72,33 @@ for (const [path,skill] of [['C-BC-BCA-CB-','F'],['A-BB-ACB-BAA-RCC-C-BB-','W']]
   assert.equal(gainNavigation(s,step(s,'C')),'')
 }
 console.log('PASS navigation, shared attempts, isolated side rolls, old saves and natural echo transfer')
+
+// Identical inputs reach the beacon on all three difficulties. The two
+// totals straddle the changed thresholds without altering the die stream.
+for (const [seed, path, total] of [[259,'C-BBC-BCA-CA-',10],[4367,'C-BBB-CBB-A-',11]]) {
+  for (const difficulty of [0,1,2]) {
+    const suffix = '/' + seed + '/0/0/' + difficulty + '/F200/' + path
+    const old = replay('0.3.4' + suffix)
+    const current = replay(version + suffix)
+    assert.deepEqual(options(current), options(old))
+    assert.deepEqual(current.history, old.history)
+    for (const [s, dc] of [[old,11],[current,10 + difficulty]]) {
+      const actions = navigationActions(s)
+      assert.equal(actions.X.dc, dc)
+      assert.equal(actions.Y.dc, dc)
+      const next = step(s,'X')
+      assert.equal(has(next,'navEcho'), total >= dc)
+      assert(next.recap.includes('掷出 ' + (total - 2) + ' · 需 ≥ ' + dc + ' ·'))
+      const raw = (s === old ? '0.3.4' : version) + suffix + 'X'
+      assert.equal(code(next), raw)
+      assert.deepEqual(replay(raw), next)
+    }
+  }
+}
+for (const difficulty of [0,1,2]) {
+  for (const [v,dc] of [['0.3.4',11],[version,10+difficulty]]) {
+    const port = replay(v + '/17/0/0/1/W020/' + prefix + onward)
+    assert.equal(navigationActions({...port,difficulty}).Z.dc,dc)
+  }
+}
+console.log('PASS v0.3.4 fixed DC and current thresholds at totals 10 and 11')

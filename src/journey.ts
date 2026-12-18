@@ -10,12 +10,13 @@ import { attributes, defaultLoadout, navigationActions, packLoadout, unpackLoado
 import type { Loadout, TrialKey } from './progression.ts'
 export { awaitingDeparture, boarded, firstLeg } from './rules.ts'
 
-export const version = '0.3.4'
+export const version = '0.3.5'
+export const fixedDCVersion = '0.3.4'
 export const rimVersion = '0.3.3'
 export const cargoVersion = '0.3.2'
 export const miheVersion = '0.3.1'
 export const previous = '0.3.0'
-export const rulesVersion = (s: State) => s.progression ? version : s.rimArc ? rimVersion : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
+export const rulesVersion = (s: State) => s.progression ? (s.fixedNavigationDC ? fixedDCVersion : version) : s.rimArc ? rimVersion : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
 export function ending(s: State) {
   const body = core.ending(s)
   if (!s.miheArc || s.end !== 'earth') return body
@@ -299,9 +300,9 @@ export function code(s: State) {
 }
 export function replay(raw: string): State {
   const text = raw.trim()
-  if (![version, rimVersion, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
+  if (![version, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
   const fields = text.split('/')
-  const upgraded = fields[0] === version
+  const upgraded = fields[0] === version || fields[0] === fixedDCVersion
   const moves = fields.at(-1)!
   if (fields.length !== (upgraded ? 7 : 6) || moves.length > 160 ||
     !(upgraded ? /^[ABCDRXYZV-]*$/ : /^(?:[ABCD-]+(?:~[ABCD-]*)?!)?[ABCDR-]*$/).test(moves))
@@ -315,6 +316,7 @@ export function replay(raw: string): State {
     if (upgraded || fields[0] === rimVersion || fields[0] === cargoVersion) s.cargoArc = true
     if (upgraded || fields[0] === rimVersion) s.rimArc = true
     if (upgraded) s.progression = unpackLoadout(fields[5])
+    if (fields[0] === fixedDCVersion) s.fixedNavigationDC = true
   }
   for (const key of seq) s = key === '-' ? depart(s) : step(s, key)
   return s

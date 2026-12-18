@@ -9,13 +9,13 @@ url = (root / 'docs/index.html').as_uri()
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv('CHROME'))
     errors = []
-    def open_game(raw=None):
+    def open_game(raw=None, rules=version):
         p = browser.new_page(offline=True, reduced_motion='reduce', viewport={'width':390,'height':780})
         p.on('pageerror', lambda error: errors.append(str(error)))
         p.set_default_timeout(8000)
         if raw:
-            data = dict(version=version, code=version+'/'+raw, owned=0, started=True, intro=False, mute=True)
-            p.add_init_script("if(!localStorage.length)localStorage.setItem('return2127." + version +
+            data = dict(version=rules, code=rules+'/'+raw, owned=0, started=True, intro=False, mute=True)
+            p.add_init_script("if(!localStorage.length)localStorage.setItem('return2127." + rules +
                               "',JSON.stringify(" + json.dumps(data) + "))")
         p.goto(url)
         if raw:
@@ -72,5 +72,24 @@ with sync_playwright() as pw:
             play('C')
         print(key, result, 'PASS', flush=True)
         p.close()
+    for difficulty in range(3):
+        for rules in ('0.3.4', version):
+            raw = f'259/0/0/{difficulty}/F200/C-BBC-BCA-CA-'
+            p = open_game(raw, rules)
+            dc = 11 if rules == '0.3.4' else 10 + difficulty
+            label = p.inner_text('[data-key=X]')
+            assert f'≥ {dc}' in label and f'{(23-dc)*5}%' in label, label
+            play('X')
+            p.reload()
+            p.click('#resume')
+            verdict = p.inner_text('.verdict')
+            assert ('成功' if dc <= 10 else '失败') in verdict, verdict
+            saved = p.evaluate("key => JSON.parse(localStorage.getItem(key))", 'return2127.' + version)
+            assert saved['code'] == rules + '/' + raw + 'X'
+            if rules == '0.3.4':
+                original = p.evaluate("JSON.parse(localStorage.getItem('return2127.0.3.4'))")
+                assert original['code'] == rules + '/' + raw
+            print(rules, difficulty, dc, 'PASS', flush=True)
+            p.close()
     assert not errors, errors
     browser.close()

@@ -34,7 +34,7 @@ export function navigationActions(s: State): Partial<Record<TrialKey, Action>> {
     failure: string, spent: boolean, stay = false): Action => {
     const attempted = attribute === 1 ? 'navTransferTried' : 'navDistressTried'
     return {
-      text, result, flags: [attempted, flag], dc: 11, attribute, stay, side: stay,
+      text, result, flags: [attempted, flag], dc: s.fixedNavigationDC ? 11 : 10 + s.difficulty, attribute, stay, side: stay,
       miss: { text, result: failure, flags: [attempted], stamina: spent ? -1 : 0, stay: true, side: true },
     }
   }
