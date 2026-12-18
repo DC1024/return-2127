@@ -1,3 +1,4 @@
+import { announce, clearAwards, earthLight } from './awardNotice.ts'
 import { records, reason } from './evidence.ts'
 import { departureHint, failureHint } from './guidance.ts'
 import { account, affordable, embark, points, post, tuition } from './account.ts'
@@ -203,6 +204,7 @@ try {
 let onHome = true
 let drawn = false
 function menu() {
+  clearAwards()
   window.clearTimeout(timer)
   onHome = true
   sky(true)
@@ -574,7 +576,7 @@ function rewards(prior:State) {
   const awards=recordAchievements(prior,s)
   if (awards.length) {
     data.awards=[...(data.awards ?? []),...awards]
-    notes.push('成就达成 · '+awards.map(i=>achievements[i][0]).join('、'))
+    announce(awards)
   }
   unlockNotice=notes.join('　')
   if (s.end) data.last=code(s)
@@ -1010,7 +1012,7 @@ document.addEventListener('click', (e) => {
       break
     case 'awards':
       modal('成就 · ' + achievements.filter((_,i)=>achieved(i)).length + '/7',
-        achievements.map(([name,hint],i) => '<h3>' + (achieved(i) ? '已达成 · ' : '未达成 · ') +
+        achievements.map(([name,hint],i) => '<h3 class="badge-title">' + earthLight + (achieved(i) ? '已达成 · ' : '未达成 · ') +
           name + '</h3><p>' + hint + '</p>').join('') + btn('back','返回'))
       break
     case 'simulation':

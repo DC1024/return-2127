@@ -435,7 +435,18 @@ dialog .entry .row{flex-wrap:wrap}
 .forecast{margin:16px 0 22px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:6px;color:var(--cyan);background:#56869b14;font-variant-numeric:tabular-nums}
 #compact{display:none}
 @media(max-width:760px),(max-height:500px){
- #compact:not([hidden]){display:block;position:sticky;top:0;z-index:8;text-align:center;background:#172235;color:#f6e7cb;border-bottom:1px solid #6892aa;padding:calc(6px + env(safe-area-inset-top)) 2px 6px;font-weight:600;pointer-events:none;font-variant-numeric:tabular-nums}
+ #compact:not([hidden]){display:block;position:fixed;inset:0 0 auto;z-index:8;text-align:center;background:#172235;color:#f6e7cb;border-bottom:1px solid #6892aa;padding:calc(6px + env(safe-area-inset-top)) 2px 6px;font-weight:600;pointer-events:none;font-variant-numeric:tabular-nums}
  html{scroll-padding-top:calc(48px + env(safe-area-inset-top))}
  #flight{padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+}
+
+/* Keep the notification in its own row, outside all action hit targets. */
+#award-notice:not([hidden]),.badge-title{display:flex;align-items:center;gap:12px}
+#award-notice:not([hidden]){background:#14233b;color:#acd7e1;border:1px solid #496884;box-shadow:inset 3px 0 #f9ae63;border-radius:9px;margin:12px 0;padding:9px 16px;line-height:1.4;pointer-events:none}
+#award-notice strong{display:block;color:#ffcf95;font-size:18px}
+svg.earth-light{height:48px;width:48px;flex:none;stroke:none}
+.badge-title .earth-light{height:36px;width:36px}
+@media(prefers-reduced-motion:no-preference){
+ #award-notice .earth-light{animation:light-on .26s ease-out}
+ @keyframes light-on{from{opacity:0;transform:translateY(6px)}}
 }
