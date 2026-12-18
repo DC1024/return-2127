@@ -68,6 +68,7 @@ export type Card = {
 export type State = {
   miheArc?: true // Rules 0.3.1 onward
   cargoArc?: true // Rules 0.3.2 onward
+  rimArc?: true // Rules 0.3.3 onward
   stamina?: number // absent while decoding v0.2
   upgradedAt?: number
   seed: number

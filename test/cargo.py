@@ -1,9 +1,10 @@
 """Targeted browser check against the downloadable build."""
 from pathlib import Path
-import os
+import os, json
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
+version = json.loads((root / 'package.json').read_text())['version']
 url = Path(os.environ.get('HTML', root / 'docs/index.html')).resolve().as_uri()
 cases = [
     ('A-BB-ACB-BAA-RCC-C-BB-AC-BA', '按签回的工票拆账', '承运方那一栏留空'),
@@ -40,7 +41,7 @@ with sync_playwright() as pw:
         if index == 2:
             assert '原来的重量底联' not in page.inner_text('#story')
         page.click('#review')
-        assert page.input_value('#code') == '0.3.2/2127001/0/0/1/' + sequence
+        assert page.input_value('#code') == version + '/2127001/0/0/1/' + sequence
         print(index+1, solution, callback, 'PASS', flush=True)
         page.close()
     old = '0.3.1/2127001/0/0/1/A-CB-AAA-BA-RBB--CA-CC-AA'
@@ -51,7 +52,7 @@ with sync_playwright() as pw:
     page.goto(url)
     page.click('#resume')
     assert page.get_attribute('html','data-theme') == 'day'
-    assert page.evaluate("JSON.parse(localStorage.getItem('return2127.0.3.2')).code") == '0.3.1/2127001/0/0/1/A-CB'
+    assert page.evaluate("key => JSON.parse(localStorage.getItem(key)).code", "return2127." + version) == '0.3.1/2127001/0/0/1/A-CB'
     page.click('#settings')
     page.fill('#replay',old)
     page.click('#watch')

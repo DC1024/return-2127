@@ -1,10 +1,12 @@
 """Start at the public entry point, play and reload. No private game hooks."""
-import os, threading, functools, hashlib
+import os, threading, functools, hashlib, json
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-home=Path(__file__).resolve().parents[1]/'docs'
+root=Path(__file__).resolve().parents[1]
+version=json.loads((root/'package.json').read_text())['version']
+home=root/'docs'
 server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHandler,directory=home))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 url=os.getenv('PLAY_URL',f'http://127.0.0.1:{server.server_port}/')
@@ -188,7 +190,7 @@ with sync_playwright() as pw:
             assert p.inner_text('#sound')=='开启声音'
             hit('#log')
             assert p.inner_text('#panel-title')=='航行日志'
-            assert p.input_value('#code').startswith('0.3.2/') and p.input_value('#code').endswith('/B-')
+            assert p.input_value('#code').startswith(version + '/') and p.input_value('#code').endswith('/B-')
             assert p.locator('.entry').count()>=1
             guard()
             escape()

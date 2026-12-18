@@ -1,5 +1,6 @@
 import { cargoLandfall, cargoStory } from './cargo.ts'
 import { mihe, landfall } from './mihe.ts'
+import { rimStory, rimLandfall } from './rim.ts'
 import * as core from './rules.ts'
 import { card } from './events.ts'
 import { has, port, learned, skills, shipment, payable } from './model.ts'
@@ -7,20 +8,21 @@ import type { Action, State, Difficulty } from './model.ts'
 import { d20, supplied } from './chance.ts'
 export { awaitingDeparture, boarded, firstLeg } from './rules.ts'
 
-export const version = '0.3.2'
+export const version = '0.3.3'
+export const cargoVersion = '0.3.2'
 export const miheVersion = '0.3.1'
 export const previous = '0.3.0'
-export const rulesVersion = (s: State) => s.cargoArc ? version : s.miheArc ? miheVersion : previous
+export const rulesVersion = (s: State) => s.rimArc ? version : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
 export function ending(s: State) {
   const body = core.ending(s)
   if (!s.miheArc || s.end !== 'earth') return body
-  const memory = [landfall(s), s.cargoArc ? cargoLandfall(s) : ''].filter(Boolean).join('\n')
+  const memory = [landfall(s), s.cargoArc ? cargoLandfall(s) : '', s.rimArc ? rimLandfall(s) : ''].filter(Boolean).join('\n')
   return memory ? body.replace('\n2127 年', '\n' + memory + '\n2127 年') : body
 }
 export const capacity = 6
 export const energy = (s: State) => s.stamina ?? capacity
 export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1): State {
-  return { ...core.fresh(seed, start, mask, difficulty), miheArc: true, cargoArc: true, stamina: capacity }
+  return { ...core.fresh(seed, start, mask, difficulty), miheArc: true, cargoArc: true, rimArc: true, stamina: capacity }
 }
 export function legAction(s: State): Action {
   const n = s.station + 1
@@ -215,6 +217,7 @@ export function encounter(s: State) {
       if (a.miss) Object.assign(a.miss, { text: a.text, stamina: a.stamina })
       return a
     })
+  if (s.rimArc) rimStory(s, c)
   return c
 }
 export function options(s: State) {
@@ -283,7 +286,7 @@ export function code(s: State) {
 }
 export function replay(raw: string): State {
   const text = raw.trim()
-  if (![version, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
+  if (![version, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
   const fields = text.split('/')
   if (
     fields.length !== 6 ||
@@ -297,7 +300,8 @@ export function replay(raw: string): State {
   if (fields[0] !== previous) {
     if (prefix) throw Error('旧局请使用原版复盘码')
     s.miheArc = true
-    if (fields[0] === version) s.cargoArc = true
+    if (fields[0] === version || fields[0] === cargoVersion) s.cargoArc = true
+    if (fields[0] === version) s.rimArc = true
   }
   for (const key of seq) s = key === '-' ? depart(s) : step(s, key)
   return s

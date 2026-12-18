@@ -7,7 +7,8 @@ root = Path(__file__).resolve().parents[1]
 proof = root/'evidence'
 proof.mkdir(exist_ok=True)
 url = Path(os.environ.get('HTML', root/'docs/index.html')).resolve().as_uri()
-key = 'return2127.0.3.2'
+current = json.loads((root/'package.json').read_text())['version']
+key = 'return2127.' + current
 def center(p, selector):
     r = p.locator(selector).bounding_box()
     return r['x'] + r['width']/2, r['y'] + r['height']/2
@@ -80,7 +81,7 @@ with sync_playwright() as pw:
     p.tap('#close')
     p.tap('[data-mode="2"]')
     p.tap('#begin')
-    assert state()['started'] and state()['code']=='0.3.2/42/4/1/2/'
+    assert state()['started'] and state()['code']==current+'/42/4/1/2/'
     locked('#training')
     p.tap('#skip')
     assert p.get_attribute('#content','data-event')=='MAIN-01'
@@ -105,6 +106,8 @@ with sync_playwright() as pw:
     assert p.locator('[data-key]').all_inner_texts()==choices and raw()==original
     p.tap('#settings')
     p.tap('#toMenu')
+    p.locator('#resume:enabled').wait_for(state='visible')
+    assert raw() == original
     p.reload()
     p.tap('#resume')
     assert raw()==original and p.locator('[data-key]').all_inner_texts()==choices

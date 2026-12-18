@@ -1,9 +1,10 @@
 """Focused offline checks for the ambient sky and d20 feedback. Run after npm run pages."""
-import os
+import os, json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
+version = json.loads((root / 'package.json').read_text())['version']
 url = Path(os.environ.get('HTML', root / 'docs/index.html')).resolve().as_uri()
 proof = root / 'evidence'
 proof.mkdir(exist_ok=True)
@@ -114,7 +115,7 @@ with sync_playwright() as pw:
             p.wait_for_timeout(400)
             assert a and a==sky(p)
         roll(p,'key' if reduced else 'tap','A','掷出 15 需要 ≥5 成功',reduced)
-        assert p.evaluate("JSON.parse(localStorage.getItem('return2127.0.3.2')).code").endswith('/A-AA-AAA-A')
+        assert p.evaluate("key => JSON.parse(localStorage.getItem(key)).code", 'return2127.' + version).endswith('/A-AA-AAA-A')
         p.close()
 
     for setting in ['full','instant']:

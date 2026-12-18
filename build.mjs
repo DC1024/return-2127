@@ -1,6 +1,7 @@
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 const wav = readFileSync('assets/2127-Return-Flight-loop.wav')
 if (
   createHash('sha256').update(wav).digest('hex') !==
@@ -20,7 +21,7 @@ const js = (
 ).outputFiles[0].text
 const read = (p) => readFileSync('src/' + p, 'utf8')
 writeFileSync(
-  '2127-v0.3.2.html',
+  `2127-v${version}.html`,
   read('index.html')
     .replace('/*style*/', () => read('style.css'))
     .replace('/*script*/', () => js)
