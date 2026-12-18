@@ -317,8 +317,20 @@ const intro = [
   },
 ]
 function dialogue(g:State) {
-  return tasks(g).map(t=>'<button class="secondary conversation" data-task="'+t.key+'" '+
-    (t.cost>energy(g)?'disabled':'')+'>'+t.label+(t.cost?' · 体力 −'+t.cost:'')+'</button>').join('')
+  const done=g.history.filter(h=>h.id==='LOG' && h.station===g.station)
+  const available=tasks(g)
+  if (!available.length && !done.length) return ''
+  const repair=available.some(t=>t.key==='i') && available.some(t=>t.key==='j')
+  return '<section class="station-work"><h2>站内操作</h2><p>可跳过。独立操作可依次进行，不推进航程。'+
+    (repair?'两种换阀办法任选一种。':'')+'</p>'+
+    done.map(h=>'<button disabled class="conversation finished-task" data-done="'+h.key+'">✓ 已完成 · '+h.action+
+      '</button>'+(h===g.history.at(-1)?'<p class="work-result">'+h.result+'</p>':'')).join('')+
+    available.map(t=>{
+      const short=t.cost>energy(g)
+      return '<button class="secondary conversation" data-task="'+t.key+'" '+
+        (short?'disabled':'')+'>'+t.label+(short?' · 体力不足，需 '+t.cost+' 点，当前 '+energy(g)+' 点':
+        t.cost?' · 体力 −'+t.cost:'')+'</button>'
+    }).join('')+'</section><h2 class="route-heading">'+(awaitingDeparture(g)?'离港':'选择路线 · 选一项')+'</h2>'
 }
 function scene(
   mode: Scene,
@@ -453,7 +465,7 @@ function show() {
     timer = window.setTimeout(advance, 7000)
     return
   }
-  const prev = s.recap.replace(rollLine, '')
+  const prev = s.storyGrowth && s.history.at(-1)?.id==='LOG' && !s.history.at(-1)?.arrival ? '' : s.recap.replace(rollLine, '')
   if (dreamFrame >= 0) {
     const scenes = [
       '我睡着了。引擎声变成一串齐整的字节。舱壁像一行行能擦掉的代码，剥落下来。连我上过班的航港，也是机器搭出来的吗？',
@@ -945,6 +957,10 @@ document.addEventListener('click', (e) => {
     rewards(prior)
     if (!s.storyGrowth && !unlockNotice) unlockNotice=s.recap
     show()
+    if (s.storyGrowth) {
+      const result=$('content').querySelector<HTMLElement>('[data-done="'+button.dataset.task+'"]')
+      result?.scrollIntoView({block:'center'})
+    }
     return
   }
   if (button.dataset.review) {
