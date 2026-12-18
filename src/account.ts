@@ -71,7 +71,7 @@ export function post(before:State,s:State,id:string) {
   if (gained('settled') && !(id in a.paid) && selected(s)!=='-') {
     a.last=+selected(s)
     a.paid[id]=a.last
-    notes.push('委托交账 · 技能点 +1')
+    notes.push(s.storyGrowth?'剧情完成 · 成长点 +1':'委托交账 · 技能点 +1')
   }
   if (notes.length || gained('rimSignalVerified') || gained('cargoRelease')) {
     if (!write(a)) notes.push('成长仅保留在本页')

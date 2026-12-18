@@ -1,3 +1,4 @@
+import { conversations } from './conversations.ts'
 import { has, port, reachable } from './model.ts'
 import type { State } from './model.ts'
 import { transferred } from './achievements.ts'
@@ -24,7 +25,7 @@ export function parsePlan(raw: string) {
   const kit: Loadout = {equipped:raw[0]==='F'?'F':raw[0]==='W'?'W':'',points:[+raw[1],+raw[2],+raw[3]]}
   return { kit, plan: {offers,job,review} }
 }
-export const selected = (s:State) => s.flags.find(f=>f.startsWith('swapJob'))?.slice(7) ?? s.plan?.job ?? '-'
+export const selected = (s:State) => s.storyGrowth ? (has(s,'creditCargo') ? '0' : has(s,'creditRepair') ? '2' : '-') : s.flags.find(f=>f.startsWith('swapJob'))?.slice(7) ?? s.plan?.job ?? '-'
 export const bonusFor = (s:State,i:number) => (s.progression?.points[i] ?? 0) +
   Number(s.plan?.review === String(i) && !has(s,'reviewSpent'))
 export function status(s:State) {
@@ -48,10 +49,11 @@ export function status(s:State) {
   return jobs[+id][1] + ' · ' + progress
 }
 
-type Task = { key:string; label:string; result:string; flags:string[]; cost:number; switchShip?:boolean }
+export type Task = { key:string; label:string; result:string; flags:string[]; cost:number; switchShip?:boolean }
 export function tasks(s:State) {
   const list: Task[] = []
   if (!s.plan || !s.station || s.end || !s.fuel || s.station > 7) return list
+  if (s.storyGrowth) return conversations(s)
   const h = (name:string)=>has(s,name)
   const add = (key:string,label:string,result:string,flags:string[],cost=0,switchShip=false) => {
     if (!h(flags[0])) list.push({key,label,result,flags,cost,switchShip})
@@ -122,7 +124,7 @@ export function perform(s:State,key:string):State {
     next.flags=next.flags.filter(f=>!['heavy','crowded'].includes(f))
     next.overload=0
   }
-  next.history.push({id:'LOG',key,side:true,title:'返航日志',station:s.station,route:next.route,
+  next.history.push({id:'LOG',key,side:true,title:s.storyGrowth?'沿途交谈':'返航日志',station:s.station,route:next.route,
     action:a.label,result:a.result,fuel:next.fuel,credits:next.credits,stamina:next.stamina,cause:''})
   return next
 }
@@ -141,6 +143,14 @@ export function advanceBook(old:State,s:State,key:string) {
   if (gained('restoredPump') && has(old,'repairExam')) mark('trained1')
   if (gained('crossed') && has(old,'zeroed') && has(old,'measured')) mark('trained2')
 
+  if (s.storyGrowth) {
+    const cargo = gained('delivered') || (has(old,'manifest') && gained('signed'))
+    if (!has(s,'settled') && (cargo || gained('restoredPump'))) {
+      mark(cargo ? 'creditCargo' : 'creditRepair')
+      mark('settled')
+    }
+    return s
+  }
   const job=selected(s)
   if (job!=='-' && !has(s,'objective') && [
     gained('delivered') || gained('signed') || gained('cargoShift'),

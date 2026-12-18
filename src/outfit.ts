@@ -1,5 +1,5 @@
 import { account, points, tuition } from './account.ts'
-import { jobs, status, tasks } from './logbook.ts'
+import { status, tasks } from './logbook.ts'
 import type { Plan } from './logbook.ts'
 import { attributes } from './progression.ts'
 import type { Loadout } from './progression.ts'
@@ -38,12 +38,6 @@ export function catalog(s:State,kit?:Loadout) {
 }
 export function outfit(s:State,kit:Loadout,plan:Plan) {
   const a=account(), left=points(a)-tuition(kit.points)+tuition(a.levels)
-  const choice=(id:string,title:string,hint:string)=>'<button class="secondary offer" data-job="'+id+
-    '" aria-pressed="'+(id===plan.job)+'">'+title+'<small>'+hint+'</small></button>'
-  const offers=Array.from(plan.offers,id=>{
-    const [kind,title,hint]=jobs[+id]
-    return choice(id,kind+' · '+title,hint)
-  }).join('')
   const rows=attributes.map((name,i)=>{
     const level=kit.points[i]
     return '<div class="nav-stat"><b>'+name+'</b><button class="secondary" data-nav-minus="'+i+'" aria-label="'+name+
@@ -53,8 +47,7 @@ export function outfit(s:State,kit:Loadout,plan:Plan) {
   const review=left>=2 && tuition(kit.points)===18 ? '<h3>临行复训 · 2 点</h3><p>本局首次对应检定额外 +1。</p>'+
     ['-','0','1','2'].map(id=>'<button class="secondary" data-review="'+id+'" aria-pressed="'+(id===plan.review)+'">'+
       (id==='-'?'不复训':attributes[+id])+'</button>').join(''):''
-  return '<h3>返航日志 · 任选一份</h3><p>达标后在下一处安全港站或抵达地球交账，每局最多 1 点。换船后可在途中港站改选一次。</p>'+
-    offers+choice('-','跳过委托','不影响返航')+'<h3>航行属性 · 剩余技能点 '+(left-Number(plan.review!=='-')*2)+'</h3>'+
+  return '<h3>航行属性 · 剩余技能点 '+(left-Number(plan.review!=='-')*2)+'</h3>'+
     '<p>三级依次花 1、2、3 点。出航时永久训练，每级对应检定 +1。可留点。</p>'+rows+review+catalog(s,kit)
 }
 export function field(s:State) {

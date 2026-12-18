@@ -1,5 +1,5 @@
 import { departureHint, failureHint } from './guidance.ts'
-import { account, affordable, embark, points, post, rotation, tuition } from './account.ts'
+import { account, affordable, embark, points, post, tuition } from './account.ts'
 import { bonusFor, emptyKit, initialPlan, jobs, selected, status, tasks } from './logbook.ts'
 import { catalog, describe, field, gear, outfit } from './outfit.ts'
 import { achievements, achieved, recordAchievements } from './achievements.ts'
@@ -68,7 +68,7 @@ let s = data.game,
   stored = true
 let unlockNotice = ''
 let nextKit:Loadout = { ...emptyKit(),points:account().levels }
-let nextPlan = { ...initialPlan(), offers:rotation(account()) }
+let nextPlan = initialPlan()
 let draftPlan = {...nextPlan}
 let draftKit = emptyKit()
 const copyKit = (kit: Loadout): Loadout => ({ equipped: kit.equipped, points: [...kit.points] })
@@ -219,7 +219,7 @@ function menu() {
   set('checkpoint', inProgress
     ? '<span>第 ' + s.station + ' 站</span><i aria-hidden="true"></i><span>' + difficultyNames[s.difficulty] + '</span>'
     : '<small>暂无进行中的航程</small>')
-  $('hint').textContent = (nextPlan.job==='-' ? '未接委托' : jobs[+nextPlan.job][1]) + ' · ' +
+  $('hint').textContent =
     (nextKit.equipped ? gear[nextKit.equipped][0] : '未携带装备') + ' · 技能点 ' + points(account())
   $('difficulty').textContent = '难度：' + difficultyNames[nextDifficulty]
 }
@@ -249,8 +249,8 @@ function home() {
   $(active(data) ? 'resume' : 'begin').focus({preventScroll:true})
 }
 function hud() {
-  $('field').hidden = !s.plan || data.intro || dreamFrame>=0 || !!s.end
-  if (s.plan) {
+  $('field').hidden = !s.plan || !!s.storyGrowth || data.intro || dreamFrame>=0 || !!s.end
+  if (s.plan && !s.storyGrowth) {
     const count=tasks(s).filter(t=>energy(s)>=t.cost).length
     $('field').textContent='返航日志' + (count?' · '+count+' 项可办':'') +
       (has(s,'settled')?' · 已结算':has(s,'objective')?' · 待结算':selected(s)==='-'?'':' · '+jobs[+selected(s)][0])
@@ -314,6 +314,10 @@ const intro = [
     body: father + '\n录音里，锅盖轻轻响了一下。我把这一段倒回去，又听了一遍。',
   },
 ]
+function dialogue(g:State) {
+  return tasks(g).map(t=>'<button class="secondary conversation" data-task="'+t.key+'" '+
+    (t.cost>energy(g)?'disabled':'')+'>'+t.label+(t.cost?' · 体力 −'+t.cost:'')+'</button>').join('')
+}
 function scene(
   mode: Scene,
   face: Portrait,
@@ -348,7 +352,7 @@ function scene(
     '</h1></div></div><p id="story">' +
     body +
     '</p>' +
-    controls
+    (s.storyGrowth && !data.intro && dreamFrame<0 ? dialogue(s) : '') + controls
   if (!data.intro) verdict()
   portrait($('face') as HTMLCanvasElement, face)
 }
@@ -501,7 +505,7 @@ function show() {
     set('content', report(s, balance(data), rollLine, difficultyNames[s.difficulty]) +
       '<div class="epilogue"><h2>' + book[s.id].title + '</h2>' +
       '<p id="story">' + (prev ? prev + '\n' : '') + body + '</p>' +
-      (s.plan ? '<p>返航日志 · '+status(s)+'</p>' : '') +
+      (s.plan && !s.storyGrowth ? '<p>返航日志 · '+status(s)+'</p>' : '') +
       (data.awards?.length ? '<p>本次成就 · ' + data.awards.map(i=>achievements[i][0]).join('、') + '</p>' : '') +
       '<div class="actions">' + btn('awards', '成就') + btn('review', '航行日志') + btn('training', '专长') +
       btn('new', '返回首页', true) + '</div></div>')
@@ -537,7 +541,7 @@ function rewards(prior:State) {
   if (s.plan && has(s,'rimSignalVerified') && !has(prior,'rimSignalVerified') && s.station<=5)
     notes.push('线索更新 · 到赤苔中继坞找夏岚交接')
   if (s.plan && has(s,'cargoRelease') && !has(prior,'cargoRelease'))
-    notes.push('线索更新 · 在返航日志找周领班交接')
+    notes.push(s.storyGrowth?'线索更新 · 离港前找周领班交接':'线索更新 · 在返航日志找周领班交接')
   const skill = s.plan ? (has(s,'instrument') && !has(prior,'instrument') ? 'F' :
     has(s,'dispatchBadge') && !has(prior,'dispatchBadge') ? 'W' : '') : gainNavigation(prior,s)
   if (skill) {
@@ -549,7 +553,6 @@ function rewards(prior:State) {
     data.awards=[...(data.awards ?? []),...awards]
     notes.push('成就达成 · '+awards.map(i=>achievements[i][0]).join('、'))
   }
-  if (has(s,'settled') && !has(prior,'settled') && nextPlan.job==='-') nextPlan.offers=rotation(account())
   unlockNotice=notes.join('　')
   if (s.end) data.last=code(s)
 }
@@ -677,7 +680,7 @@ function log(g: State, review = false) {
       (gear.length ? '<p>随身记录　' + gear.join('、') + '</p>' : '') +
       '<p>本局专长　' +
       (getSkills(g.mask).join('、') || '暂无') +
-      (g.progression ? '<br>本局航行配置　' + (g.plan ? describe(g.progression)+'<br>返航日志　'+status(g)+'<br>临行复训　'+(g.plan.review==='-'?'无':attributes[+g.plan.review]+(has(g,'reviewSpent')?' · 已用':' · 未用')) : formatLoadout(g.progression)) : '') +
+      (g.progression ? '<br>本局航行配置　' + (g.plan ? describe(g.progression)+(g.storyGrowth?'':'<br>返航日志　'+status(g))+'<br>临行复训　'+(g.plan.review==='-'?'无':attributes[+g.plan.review]+(has(g,'reviewSpent')?' · 已用':' · 未用')) : formatLoadout(g.progression)) : '') +
       (has(g, 'navEcho') ? '<br>本局记录　回波记录（可交给转运港核验）' : '') +
       '</p><h3>复盘码</h3><input id="code" aria-label="复盘码" readonly value="' +
       code(g) +
@@ -703,8 +706,8 @@ const icons = [
 function training(notice = '') {
   const a=account(), learnedMask=data.owned|a.trained
   const next=[
-    has(s,'cargoExam')?'保留签回的工票、重量底联或冷库回执，转运港按原单对账。':'搭货船，在环带中转站登船签单前打开返航日志，接周领班的交接考核。',
-    has(s,'repairExam')?'到外环矿站打开返航日志，换阀试机。':'搭维修船，在白栈港打开返航日志，答应夏岚协助检修。',
+    has(s,'cargoExam')?'保留签回的工票、重量底联或冷库回执，转运港按原单对账。':'搭货船，在环带中转站或白栈港接周领班的交接考核。',
+    has(s,'repairExam')?'到外环矿站换阀试机。':'搭维修船，在白栈港答应夏岚协助检修。',
     has(s,'measured')?'在冰环按实测潮窗亲自领航。':has(s,'zeroed')?'在冰环实测潮窗，亲自领航。':'搭维修船，在白栈港校准导航零点，抵达冰环后实测并领航。',
   ]
   const rows=skills.map((name,i)=>'<section class="lesson">'+svg(icons[i])+'<b>'+name+' · '+
@@ -713,7 +716,7 @@ function training(notice = '') {
   modal('剧情专长', '<h3>已学专长 '+getSkills(learnedMask).length+'/3</h3>'+
     (active(data)?'<p>本局已锁定：'+(getSkills(s.mask).join('、')||'无')+'。仅可查看，新学专长下局生效。</p>':'')+
     (notice?'<p>'+notice+'</p>':'')+rows+catalog(s)+
-    '<h3>委托交账 · 技能点 '+points(a)+'</h3>'+
+    '<h3>成长记录 · 技能点 '+points(a)+'</h3>'+
     Object.entries(a.paid).reverse().map(([id,j])=>'<p>'+jobs[j][1]+' · +1　航次 '+id.slice(0,8)+'</p>').join('')+
     '<div class="actions">'+btn('awards','成就')+btn('back','返回',true)+(canImport(data)?btn('transfer','迁移旧档'):'')+'</div>')
 }
@@ -820,7 +823,7 @@ function settings() {
       difficultyNames[s.difficulty] +
       '　·　可用航迹 ' +
       balance(data) +
-      '</p><p>首页难度只用于新航程。简单、普通、困难的随机补给机会分别为 75%、50%、25%。每站只判一次，深空不能买油。已约定的工钱、凭证与人情另算。</p><p>体力上限 6。抵达第 2、3、5、7 站恢复 1。剩余不超过 2 点时可按 R 放弃普通机会，休息恢复 3 点。</p><p>掷出点数达到门槛即成功。失败仍扣标明的付出。必成行动不掷骰，执行成功也可能有代价。</p><p>每次抵达或中断后获得 1 点航迹。三项专长分别通过剧情考核学习。返航日志中可查看本站操作。</p><div class="actions">' +
+      '</p><p>首页难度只用于新航程。简单、普通、困难的随机补给机会分别为 75%、50%、25%。每站只判一次，深空不能买油。已约定的工钱、凭证与人情另算。</p><p>体力上限 6。抵达第 2、3、5、7 站恢复 1。剩余不超过 2 点时可按 R 放弃普通机会，休息恢复 3 点。</p><p>掷出点数达到门槛即成功。失败仍扣标明的付出。必成行动不掷骰，执行成功也可能有代价。</p><p>每次抵达或中断后获得 1 点航迹。三项专长分别通过剧情考核学习。新航程里，完成货物交接或修理救援可立即获得 1 技能点，每局一次。</p><div class="actions">' +
       (!onHome ? btn('toMenu', '返回首页') : s.end ? btn('result', '查看结局') : '') +
       btn('awards', '成就') + btn('manage', '剧情专长') + btn('loadout-next', '下局配装') +
       (canImport(data) ? btn('transfer', '迁移旧档') : '') +
@@ -875,7 +878,7 @@ function start(seed: number) {
     data.owned=mask
     data.runId=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
     if (!embark(s,data.runId,mask)) unlockNotice='成长仅保留在本页'
-    nextPlan={...initialPlan(),offers:rotation(account())}
+    nextPlan=initialPlan()
     nextKit={...emptyKit(),points:account().levels}
   }
   data.intro = true
@@ -888,7 +891,7 @@ function confirmStart(seed: number) {
     (active(data) ? '<p>第 ' + s.station + ' 站 · ' + difficultyNames[s.difficulty] + ' 的进度将被覆盖，无法继续。航迹和已学专长保留。</p>' : '') +
     '<p>新航程 · ' + difficultyNames[nextDifficulty] + ' · 种子 ' +
       seed +
-      '。开始后难度和配装立即锁定。<br>' + describe(nextKit)+' · '+(nextPlan.job==='-'?'未接委托':jobs[+nextPlan.job][1]) + '</p><div class="actions">' +
+      '。开始后难度和配装立即锁定。<br>' + describe(nextKit) + '</p><div class="actions">' +
       btn('back', '取消') +
       btn('confirm', '确认重开', true) +
       '</div>',
@@ -911,7 +914,7 @@ document.addEventListener('click', (e) => {
   }
   if (e.detail > 1 && committedClick) return
   committedClick =
-    !!button.dataset.key ||
+    !!button.dataset.key || !!button.dataset.task ||
     !!button.dataset.learn ||
     ['begin', 'resume', 'skip', 'advance', 'depart', 'new', 'confirm', 'import'].includes(button.id)
   if (e.isTrusted && (button.id === 'sound' ? data.mute : !data.mute)) unlock()
@@ -932,20 +935,18 @@ document.addEventListener('click', (e) => {
     }
     return
   }
-  if (button.dataset.task && !onHome && panel.open && !button.disabled) {
+  if (button.dataset.task && !onHome && !rolling && !data.intro && dreamFrame<0 && (s.storyGrowth ? !panel.open : panel.open) && !button.disabled) {
     const prior=s
     s=step(s,button.dataset.task)
     panel.close()
     rewards(prior)
-    if (!unlockNotice) unlockNotice=s.recap
+    if (!s.storyGrowth && !unlockNotice) unlockNotice=s.recap
     show()
     return
   }
-  if (button.dataset.job || button.dataset.review) {
-    const { job,review }=button.dataset
-    if (job) draftPlan.job=job
-    if (review) draftPlan.review=review
-    repaintLoadout(job?'[data-job="'+job+'"]':'[data-review="'+review+'"]')
+  if (button.dataset.review) {
+    draftPlan.review=button.dataset.review
+    repaintLoadout('[data-review="'+draftPlan.review+'"]')
     return
   }
   if (button.dataset.navSkill !== undefined) {

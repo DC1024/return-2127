@@ -13,14 +13,15 @@ import { attributes, navigationActions, packLoadout, unpackLoadout } from './pro
 import type { Loadout, TrialKey } from './progression.ts'
 export { awaitingDeparture, boarded, firstLeg } from './rules.ts'
 
-export const version = '0.3.6'
+export const version = '0.3.7'
+export const manualVersion = '0.3.6'
 export const difficultyVersion = '0.3.5'
 export const fixedDCVersion = '0.3.4'
 export const rimVersion = '0.3.3'
 export const cargoVersion = '0.3.2'
 export const miheVersion = '0.3.1'
 export const previous = '0.3.0'
-export const rulesVersion = (s: State) => s.plan ? version : s.progression ? (s.fixedNavigationDC ? fixedDCVersion : difficultyVersion) : s.rimArc ? rimVersion : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
+export const rulesVersion = (s: State) => s.storyGrowth ? version : s.plan ? manualVersion : s.progression ? (s.fixedNavigationDC ? fixedDCVersion : difficultyVersion) : s.rimArc ? rimVersion : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
 export function ending(s: State) {
   const body = core.ending(s)
   if (!s.miheArc || s.end !== 'earth') return body
@@ -29,9 +30,9 @@ export function ending(s: State) {
 }
 export const capacity = 6
 export const energy = (s: State) => s.stamina ?? capacity
-export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1, loadout: Loadout = emptyKit(), plan: Plan = initialPlan()): State {
+export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1, loadout: Loadout = emptyKit(), plan: Plan = initialPlan(), storyGrowth = true): State {
   const validated = parsePlan(packPlan(loadout,plan))
-  return { ...core.fresh(seed, start, mask, difficulty), miheArc: true, cargoArc: true, rimArc: true, progression: validated.kit, plan: validated.plan, stamina: capacity }
+  return { ...core.fresh(seed, start, mask, difficulty), ...(storyGrowth ? {storyGrowth:true} : {}), miheArc: true, cargoArc: true, rimArc: true, progression: validated.kit, plan: validated.plan, stamina: capacity }
 }
 export function legAction(s: State, forecast = false): Action {
   const n = s.station + 1
@@ -333,9 +334,10 @@ export function code(s: State) {
 }
 export function replay(raw: string): State {
   const text = raw.trim()
-  if (![version, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
+  if (![version, manualVersion, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
   const fields = text.split('/')
-  const current = fields[0] === version
+  const story = fields[0] === version
+  const current = story || fields[0] === manualVersion
   const upgraded = current || fields[0] === difficultyVersion || fields[0] === fixedDCVersion
   const moves = fields.at(-1)!
   if (fields.length !== (upgraded ? 7 : 6) || moves.length > 160 ||
@@ -346,7 +348,8 @@ export function replay(raw: string): State {
     if (!/^[0-7]$/.test(fields[3])) throw Error('专长记录无效')
     const seed = core.replay(['0.2.2',fields[1],fields[2],'0',fields[4],''].join('/'))
     const { kit, plan } = parsePlan(fields[5])
-    let state = fresh(seed.seed,seed.start,+fields[3],seed.difficulty,kit,plan)
+    if (story && (plan.job!=='-' || plan.offers!=='024')) throw Error('剧情航程无需预选委托')
+    let state = fresh(seed.seed,seed.start,+fields[3],seed.difficulty,kit,plan,story)
     for (const key of moves) state = key==='-' ? depart(state) : step(state,key)
     return state
   }

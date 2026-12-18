@@ -125,7 +125,7 @@ with sync_playwright() as pw:
     p.tap('#save-mode')
     p.tap('#begin')
     p.tap('#confirm')
-    assert state()['code'].endswith('/4/0/0/0000135--/') and state()['intro']
+    assert state()['code'].endswith('/4/0/0/0000024--/') and state()['intro']
     p.close()
     print('PASS preflight training, lock every entry, cancel, continue, log and confirmed overwrite')
 

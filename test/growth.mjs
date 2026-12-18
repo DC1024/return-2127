@@ -16,7 +16,7 @@ const cases=[
   [2127001,'C-BC-fBCA-CB-mABB-qBC-AR-'],
 ]
 function run(index,job,moves=cases[job][1],seed=cases[job][0],difficulty=1) {
-  let s=fresh(seed,0,0,difficulty,{equipped:"",points:account().levels},{offers:job%2?'135':'024',job:String(job),review:'-'})
+  let s=fresh(seed,0,0,difficulty,{equipped:"",points:account().levels},{offers:job%2?'135':'024',job:String(job),review:'-'},false)
   const runId=id(index)
   const start=points(account())
   embark(s,runId,0)
