@@ -116,6 +116,7 @@ with sync_playwright() as pw:
         p.click('#nav-save')
         p.click('#begin')
         assert get(slot)['owned']==mask
+        p.wait_for_timeout(450)
         p.reload()
         p.click('#resume')
         assert p.is_visible('#skip')

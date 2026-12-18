@@ -1,0 +1,90 @@
+"""Offline Android-sized Chromium. Use touch input and saved player codes."""
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import os,json
+with sync_playwright() as w:
+ b=w.chromium.launch(executable_path=os.getenv('CHROME'))
+ def game(path,version='0.3.7',difficulty=1,width=360,seed=2127001):
+  p=b.new_page(is_mobile=True,has_touch=True,viewport={'width':width,'height':688},offline=True,reduced_motion='reduce',user_agent='Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36')
+  p.set_default_timeout(5000)
+  code=f'{version}/{seed}/0/0/{difficulty}/'+('0000024--/' if version in ['0.3.7','0.3.8'] else '')+path
+  data=dict(version=version,code=code,owned=0,started=True,intro=False,mute=True,runId='a'*32)
+  p.add_init_script("if(!localStorage.length)localStorage.setItem('return2127."+version+"',JSON.stringify("+json.dumps(data)+"))")
+  p.goto((Path(__file__).resolve().parents[1]/'docs/index.html').as_uri())
+  p.tap('#resume')
+  return p
+
+ def swipe(p):
+  session=p.context.new_cdp_session(p)
+  for i in range(5):
+   for action,y in [('touchStart',590),('touchMove',410),('touchMove',160),('touchEnd',0)]:
+    session.send('Input.dispatchTouchEvent',dict(type=action,touchPoints=[dict(x=145,y=y)] if y else []))
+   p.wait_for_timeout(160)
+  session.detach()
+  assert p.evaluate('scrollY+innerHeight>=document.documentElement.scrollHeight-2')
+  assert p.is_visible('#compact')
+  assert p.locator('#compact').bounding_box()['y']==0
+  assert p.locator('#choices button').last.bounding_box()['y']>48
+ for width in [320,393]:
+  p=game('A-CA-AAA','0.3.8',width=width,seed=31)
+  assert [p.inner_text('#'+k+' b') for k in ['fuel','energy','money']]==['3','2','10']
+  assert not p.is_visible('#compact')
+  for key in 'fc':
+   p.tap('[data-task='+key+']')
+   assert p.is_disabled('[data-done='+key+']')
+   assert p.locator('.work-result').is_visible()
+  assert '下一跳｜净耗 1 格' in p.inner_text('.forecast')
+  assert '未知' not in p.inner_text('.forecast')
+  assert p.is_enabled('#depart')
+  p.tap('#depart')
+  p.close()
+  for path,energy in [('A-CA-AAAf-AAA-ABm',0),('A-CA-AAAf-AAA-AAm',1)]:
+   p=game(path,width=width,seed=31)
+   assert p.get_attribute('#content','data-event')=='FRT-05'
+   swipe(p)
+   assert '体力 '+str(energy) in p.inner_text('#compact')
+   assert '成功率 60%' in p.inner_text('[data-key=A]') and 'd20' not in p.inner_text('#choices')
+   if energy:
+    p.tap('[data-task=n]')
+    assert p.is_disabled('[data-done=n]')
+    assert '带出窄缝' in p.inner_text('.work-result')
+    assert 40<p.locator('.work-result').bounding_box()['y']<650
+    assert p.inner_text('#energy b')=='0'
+    saved=p.evaluate("localStorage.getItem('return2127.0.3.8')")
+    assert json.loads(saved)['code'].endswith('mn'),saved
+    p.wait_for_timeout(450)
+    p.reload()
+    restored=p.evaluate("localStorage.getItem('return2127.0.3.8')")
+    assert restored==saved,(restored,saved)
+    p.tap('#resume')
+    assert p.is_disabled('[data-done=n]')
+   else:
+    assert p.is_disabled('[data-task=n]') and '体力不足' in p.inner_text('[data-task=n]')
+   assert not p.evaluate('document.documentElement.scrollWidth>innerWidth')
+   p.tap('[data-key=R]')
+   p.close()
+  print('PASS station work and FRT-05, swipe, exhausted and last stamina',width,flush=True)
+ for version,path,difficulty,key,title in [('0.3.2','A-CB-BBB-C-BCC-A-AB-',1,'B','底联还在'),('0.3.1','A-CB-AAC-BC-BCC--RB-CC-A',2,'A','地球的灯')]:
+  p=game(path,version,difficulty)
+  p.tap('[data-key='+key+']')
+  p.wait_for_selector('#award-notice .earth-light')
+  assert title in p.inner_text('#award-notice')
+  assert p.locator('#award-notice').bounding_box()['y']>=0
+  assert p.evaluate("document.querySelector('#award-notice').getBoundingClientRect().bottom<=document.querySelector('article').getBoundingClientRect().top")
+  if difficulty==2:
+   p.locator('#award-notice strong',has_text='逆风返航').wait_for()
+  p.reload()
+  if p.is_enabled('#resume'):p.tap('#resume')
+  assert not p.is_visible('#award-notice')
+  p.close()
+ print('PASS single and simultaneous achievement queue, reload',flush=True)
+ p=game('C-BC-BCA')
+ p.tap('#home')
+ p.tap('#preferences')
+ p.fill('#replay','0.3.1/2127001/0/0/2/A-CB-AAC-BC-BCC--RB-CC-AA')
+ p.tap('#watch')
+ assert p.is_visible('#code') and not p.is_visible('#award-notice')
+ assert not p.evaluate("localStorage.getItem('return2127.achievement.0')")
+ p.close()
+ print('PASS read-only achievement replay',flush=True)
+ b.close()

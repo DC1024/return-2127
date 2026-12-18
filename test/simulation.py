@@ -43,7 +43,7 @@ with sync_playwright() as pw:
     p.click('#begin')
     p.click('#skip')
     play('A-A')
-    assert 'd20' in p.inner_text('[data-key=A]')
+    assert '成功率' in p.inner_text('[data-key=A]')
     ordinary = saved()
     # While flying, the direction keys are not a title-screen prefix.
     press(keys[:8])
@@ -67,7 +67,7 @@ with sync_playwright() as pw:
     assert p.inner_text('#begin') == '新模拟航程'
     p.click('#resume')
     assert not p.is_visible('#sim-bar') and not p.is_visible('#panel')
-    assert 'd20' in p.inner_text('[data-key=A]') and saved() == ordinary
+    assert '成功率' in p.inner_text('[data-key=A]') and saved() == ordinary
     p.click('#home')
     p.click('#begin')
     p.click('#skip')
@@ -97,7 +97,7 @@ with sync_playwright() as pw:
     assert saved() == ordinary
     assert not p.evaluate("localStorage.getItem('return2127.navigation.v1')")
     p.click('#resume')
-    assert 'd20' in p.inner_text('[data-key=A]') and saved() == ordinary
+    assert '成功率' in p.inner_text('[data-key=A]') and saved() == ordinary
     p.click('#home')
     seeded()
     play('A-BB-ACB-BAA-RCC-C-BB-AC-BA')
