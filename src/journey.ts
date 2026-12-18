@@ -260,6 +260,7 @@ function commit(s: State, a: Action, key: string) {
   const delta = preview(s, a)
   if (!delta) throw Error('行动不可用')
   const next = core.apply(s, a, key)
+  if (s.simulation) next.traces = s.traces
   next.stamina = energy(s) + delta.stamina
   next.history.at(-1)!.stamina = next.stamina
   return next
@@ -275,6 +276,7 @@ export function step(s: State, key: string) {
   const a = key.length === 1 && actionFor(s, key)
   if (!a || !preview(s, a)) throw Error('行动不可用')
   if (!a.dc || !a.miss) return commit(s, a, key)
+  if (s.simulation?.pass) return commit(s, { ...a, result: '模拟检定通过。' + a.result }, key)
   const attribute = a.attribute
   const bonus = attribute === undefined ? 0 : s.progression!.points[attribute]
   const die = attribute === undefined ? d20(s) : navigationD20(s)
@@ -294,6 +296,7 @@ function upgrade(old: State): State {
   return s
 }
 export function code(s: State) {
+  if (s.simulation) throw Error('模拟航程不生成复盘码')
   const n = s.upgradedAt ?? 0
   const prefix = n ? core.code({ ...s, sequence: s.sequence.slice(0, n) }).split('/')[5] + '!' : ''
   return [rulesVersion(s), s.seed, s.start, s.mask, s.difficulty, ...(s.progression ? [packLoadout(s.progression)] : []), prefix + s.sequence.slice(n)].join('/')

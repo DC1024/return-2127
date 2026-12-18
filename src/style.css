@@ -409,3 +409,8 @@ dialog .entry .row{flex-wrap:wrap}
 .nav-stat { display:grid; grid-template-columns: minmax(4.25rem,1fr) 2.75rem 2rem 2.75rem; align-items:center; gap:.4rem; margin:.45rem 0; }
 .nav-stat output { text-align:center; font-variant-numeric:tabular-nums; }
 .nav-unlocked { margin:.75rem 0; }
+#menu #simulation[hidden],#sim-bar[hidden],#refill[hidden]{display:none}
+#sim-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-color:var(--warm)}
+#sim-bar strong{color:var(--warm)}
+.sim-choice{display:flex;align-items:center;gap:12px;padding:14px 0;cursor:pointer;border-top:1px solid var(--stroke)}
+.sim-choice input{width:21px;height:21px;flex:none;margin:0;accent-color:var(--cyan)}

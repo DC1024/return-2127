@@ -32,7 +32,7 @@
 <div class="levelSelect" role="group" aria-labelledby="difficultyTitle">
 <button data-mode="0">简单</button><button data-mode="1">普通</button><button data-mode="2">困难</button>
 </div></div>
-<div class="utilities"><button id="lessons">专长</button><button id="loadout">下局配装</button><button id="preferences">设置</button></div>
+<div class="utilities"><button id="lessons">专长</button><button id="loadout">下局配装</button><button id="preferences">设置</button><button id="simulation" hidden>模拟航程</button></div>
 <p id="hint"></p>
 </section>
 </main>
@@ -56,6 +56,7 @@
 <div class="stations" id="stations"></div>
 </div>
 
+<div id="sim-bar" class="feedback" hidden><strong>模拟航程 · 临时</strong><button class="secondary" id="refill">补满燃料与体力</button></div>
 <div id="nav-notice" class="feedback nav-unlocked" role="status" hidden></div>
 <div id="content" aria-live="polite"></div>
 </article>

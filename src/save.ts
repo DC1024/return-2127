@@ -136,7 +136,7 @@ export function read(): Save {
 }
 export function save(s: Save) {
   try {
-    if (protect || localStorage.getItem(name) !== lastWritten) return false
+    if (s.game.simulation || protect || localStorage.getItem(name) !== lastWritten) return false
     const text = JSON.stringify({
       version: rulesVersion(s.game),
       code: code(s.game),

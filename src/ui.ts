@@ -1,3 +1,4 @@
+import { disabled, readSimulation, refill, simulationKey, snapshot, titleSequence } from './simulation.ts'
 import { rollingDie } from './d20.ts'
 import { starlight } from './starlight.ts'
 import { report, paintReport } from './report.ts'
@@ -51,7 +52,11 @@ import { chime, unlock, finish, cancelCue } from './audio.ts'
 
 const $ = (id: string) => document.getElementById(id)!
 const panel = $('panel') as HTMLDialogElement
-const data = read()
+const normal = read()
+let data = normal
+let preferences = readSimulation()
+const secret = titleSequence()
+let returnPoint: { frame: number; dream: number; notice: string } | undefined
 const sky = starlight()
 let s = data.game,
   frame = 0,
@@ -72,7 +77,7 @@ const set = (id: string, html: string) => {
 }
 function persist() {
   data.game = s
-  stored = save(data)
+  if (!s.simulation) stored = save(data)
 }
 function sound() {
   if (!$('sound')) return
@@ -113,7 +118,8 @@ function renderAction(a: Action, i: number | TrialKey) {
         Math.abs(n) +
         '</em>'
       : ''
-  const fail = a.miss && preview(s, a.miss)
+  const guaranteed = !!(s.simulation?.pass && delta && a.dc && a.miss)
+  const fail = !guaranteed && a.miss && preview(s, a.miss)
   const key = typeof i === 'string' ? i : i === -1 ? '↗' : 'ABCDR'[i]
   const check = a.attribute === undefined ? '' : attributes[a.attribute] + ' +' + (s.progression?.points[a.attribute] ?? 0)
   const control = i === -1 ? 'id="depart"' : 'data-key="' + key + '"'
@@ -132,7 +138,7 @@ function renderAction(a: Action, i: number | TrialKey) {
           item('信用点', Math.min(0, a.money || 0)) +
           item('燃料', Math.min(0, a.fuel || 0)))
     : mark(
-        a.dc
+        guaranteed ? '模拟必过' : a.dc
           ? check
             ? Math.min(20, 21 - a.dc + s.progression!.points[a.attribute!]) * 5 + '% · d20 + ' + check + ' ≥ ' + a.dc
             : percent(a) + '% · d20 ≥ ' + a.dc
@@ -186,6 +192,8 @@ function menu() {
     harbor($('hangar') as HTMLCanvasElement)
     drawn = true
   }
+  $('simulation').hidden = !preferences
+  $('begin').textContent = snapshot(preferences) ? '新模拟航程' : '开始游戏'
   const inProgress = active(data)
   const resume = $('resume') as HTMLButtonElement
   resume.disabled = !inProgress
@@ -200,6 +208,7 @@ function menu() {
   })
 }
 function enter() {
+  secret('')
   onHome = false
   sky(false)
   $('landing').hidden = true
@@ -209,12 +218,24 @@ function enter() {
   window.scrollTo(0, 0)
 }
 function home() {
+  if (returnPoint) {
+    cancelCue()
+    data = normal
+    s = data.game
+    frame = returnPoint.frame
+    dreamFrame = returnPoint.dream
+    unlockNotice = returnPoint.notice
+    returnPoint = undefined
+  }
   if (panel.open) panel.close()
   menu()
   window.scrollTo(0, 0)
   $(active(data) ? 'resume' : 'begin').focus({preventScroll:true})
 }
 function hud() {
+  $('sim-bar').hidden = !s.simulation
+  $('refill').hidden = !s.simulation?.refill || !!s.end || data.intro || dreamFrame >= 0
+  ;($('skills') as HTMLButtonElement).disabled = !!s.simulation
   $('level').textContent = difficultyNames[s.difficulty]
   theme()
   sound()
@@ -255,7 +276,7 @@ function hud() {
     ' 站 · ' +
     num(s.history.filter(h => !h.side).length) +
     ' 回合 · ' +
-    (stored ? '已自动保存' : '仅本页保存')
+    (s.simulation ? '模拟航程' : stored ? '已自动保存' : '仅本页保存')
 }
 const intro = [
   {
@@ -392,7 +413,7 @@ function show() {
       f.body,
       '<div class="progress"><div></div></div><div class="actions">' +
         btn('skip', '跳过开场') +
-        btn('training', '专长 · ' + balance(data)) +
+        (s.simulation ? '' : btn('training', '专长 · ' + balance(data))) +
         btn('advance', frame ? '进入航程' : '下一幕', true) +
         '</div>',
     )
@@ -445,6 +466,11 @@ function show() {
   if (s.end) {
     // Keep the narrative ending here and the detailed rewind in the log.
     const body = ending(s).split('\n\n航程回溯')[0]
+    if (s.simulation) {
+      set('content', '<div class="epilogue"><h2>模拟航程 · ' + book[s.id].title + '</h2>' +
+        '<p id="story">' + prev + '\n' + body + '</p>' + btn('new', '返回首页', true) + '</div>')
+      return
+    }
     set('content', report(s, balance(data), rollLine, difficultyNames[s.difficulty]) +
       '<div class="epilogue"><h2>' + book[s.id].title + '</h2>' +
       '<p id="story">' + (prev ? prev + '\n' : '') + body + '</p>' +
@@ -482,13 +508,13 @@ function choose(key: string) {
   const prior = s
   s = step(s, key)
   unlockNotice = ''
-  const skill = gainNavigation(prior, s)
+  const skill = !s.simulation && gainNavigation(prior, s)
   if (skill) {
     const saved = unlockNavigation(skill)
     if (saved.isNew) unlockNotice = '已解锁「' + navigation[skill] + '」。下次出航可在配装里携带。' +
       (saved.stored ? '' : '此浏览器未保存该解锁，本页内可用。')
   }
-  if (s.end) {
+  if (s.end && !s.simulation) {
     data.last = code(s)
   }
   const settled = s
@@ -513,7 +539,7 @@ function choose(key: string) {
     }
   }
   window.scrollTo(0, 0)
-  if (action.dc && diceMode !== 'instant') {
+  if (action.dc && !s.simulation?.pass && diceMode !== 'instant') {
     rolling = true
     persist()
     document.querySelector('header')!.inert = true
@@ -768,7 +794,33 @@ function inspectLegacy() {
   }
 }
 
+function simulationPanel() {
+  if (!onHome || panel.open) return
+  if (!preferences) {
+    preferences = disabled()
+    storeSimulation()
+    menu()
+  }
+  const toggle = (id: string, label: string, checked: boolean) =>
+    '<label class="sim-choice"><input type="checkbox" id="' + id + '"' + (checked ? ' checked' : '') + '>' + label + '</label>'
+  modal('模拟航程', '<p>仅对新一轮游戏生效</p>' +
+    toggle('sim-enabled', '启用模拟航程', preferences.enabled) +
+    toggle('sim-refill', '允许在本局补满燃料与体力', preferences.refill) +
+    toggle('sim-pass', '可选的行动检定必过', preferences.pass) +
+    '<div class="actions">' + btn('back', '取消') + btn('sim-save', '保存', true) + '</div>')
+}
+function storeSimulation() {
+  try { localStorage.setItem(simulationKey, JSON.stringify(preferences)) }
+  catch { /* Preferences remain available in this tab. */ }
+}
 function settings() {
+  if (s.simulation) {
+    modal('模拟航程', '<div class="actions">' + btn('sound', '') + btn('theme', '') +
+      btn('toMenu', '返回首页', true) + '</div>')
+    theme()
+    sound()
+    return
+  }
   modal(
     '航程设置',
     '<div class="preferences">' +
@@ -799,7 +851,7 @@ function settings() {
       '<h3>回放记录</h3><p>复盘不发放航迹。旧版输入保留原判定。续档码中「!」前为旧航程，之后体力从 6 点起算。</p><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2 或 v0.3 复盘码"><div class="actions">' +
       btn('watch', '读取复盘码') +
       (data.last ? btn('last', '上局记录') : '') +
-      '</div><h3>重新出发</h3><p>重开将替换当前进度，已获得的航迹与专长保留。</p><input id="seed" aria-label="航程种子" inputmode="numeric" maxlength="10" value="' +
+      '</div>' + (snapshot(preferences) ? '<h3>新模拟航程</h3>' : '<h3>重新出发</h3><p>重开将替换当前进度，已获得的航迹与专长保留。</p>') + '<input id="seed" aria-label="航程种子" inputmode="numeric" maxlength="10" value="' +
       s.seed +
       '"><div class="actions">' +
       btn('restart', '按此种子重开') +
@@ -821,6 +873,11 @@ function settings() {
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0]
 function start(seed: number) {
   cancelCue()
+  const simulation = snapshot(preferences)
+  if (simulation) {
+    returnPoint = { frame, dream: dreamFrame, notice: unlockNotice }
+    data = { ...normal, last: '' }
+  }
   frame = 0
   dreamFrame = -1
   data.started = true
@@ -828,10 +885,12 @@ function start(seed: number) {
   const chosen = copyKit(nextKit)
   if (chosen.equipped && !navigationCatalog().has(chosen.equipped)) chosen.equipped = ''
   s = fresh(seed, s.traces, data.owned, nextDifficulty, chosen)
+  if (simulation) s.simulation = simulation
   data.intro = true
   enter()
 }
 function confirmStart(seed: number) {
+  if (snapshot(preferences)) return start(seed)
   modal(
     active(data) ? '替换当前航程？' : '重新出发',
     (active(data) ? '<p>第 ' + s.station + ' 站 · ' + difficultyNames[s.difficulty] + ' 的进度将被覆盖，无法继续。航迹和已学专长保留。</p>' : '') +
@@ -900,7 +959,7 @@ document.addEventListener('click', (e) => {
     repaintLoadout('[data-nav-' + (button.dataset.navMinus !== undefined ? 'minus' : 'plus') + '="' + attr + '"]')
     return
   }
-  if (button.dataset.learn !== undefined) {
+  if (!s.simulation && button.dataset.learn !== undefined) {
     const index = Number(button.dataset.learn)
     if (purchase(data, index)) {
       s = data.game
@@ -911,6 +970,23 @@ document.addEventListener('click', (e) => {
     return
   }
   switch (button.id) {
+    case 'simulation':
+      simulationPanel()
+      break
+    case 'sim-save': {
+      const checked = (id: string) => ($(id) as HTMLInputElement).checked
+      preferences = { enabled: checked('sim-enabled'), refill: checked('sim-refill'), pass: checked('sim-pass') }
+      storeSimulation()
+      panel.close()
+      menu()
+      break
+    }
+    case 'refill':
+      if (!onHome && !panel.open && !data.intro && dreamFrame < 0 && s.simulation?.refill && !s.end) {
+        s = refill(s, capacity)
+        show()
+      }
+      break
     case 'begin':
       if (onHome) {
         if (active(data)) confirmStart(random())
@@ -1026,7 +1102,21 @@ document.addEventListener('click', (e) => {
     }
   }
 })
+window.addEventListener('blur', () => secret(''))
+document.addEventListener('click', () => secret(''), true)
 document.addEventListener('keydown', (e) => {
+  if (onHome) {
+    if (panel.open || e.isComposing || e.ctrlKey || e.altKey || e.metaKey ||
+        (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]'))) {
+      secret('')
+      return
+    }
+    if (!e.repeat && secret(e.key)) {
+      e.preventDefault()
+      simulationPanel()
+    }
+    return
+  }
   if (
     !onHome &&
     !e.isComposing &&

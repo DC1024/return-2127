@@ -75,6 +75,7 @@ export type State = {
   cargoArc?: true // Rules 0.3.2 onward
   rimArc?: true // Rules 0.3.3 onward
   progression?: Loadout // Rules 0.3.4 onward
+  simulation?: import('./simulation.ts').Simulation
   fixedNavigationDC?: true // Keep v0.3.4 rolls on resumed voyages and replays.
   stamina?: number // absent while decoding v0.2
   upgradedAt?: number
