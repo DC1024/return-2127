@@ -33,9 +33,9 @@ export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty 
   const validated = parsePlan(packPlan(loadout,plan))
   return { ...core.fresh(seed, start, mask, difficulty), miheArc: true, cargoArc: true, rimArc: true, progression: validated.kit, plan: validated.plan, stamina: capacity }
 }
-export function legAction(s: State): Action {
+export function legAction(s: State, forecast = false): Action {
   const n = s.station + 1
-  return { ...core.legAction(s), stamina: n > 1 && port({ ...s, station: n }) ? 1 : 0 }
+  return { ...core.legAction(s, forecast), stamina: n > 1 && port({ ...s, station: n }) ? 1 : 0 }
 }
 
 // Cost is paid on either outcome. Only success carries the original rewards,
@@ -284,6 +284,8 @@ export function step(s: State, key: string) {
   const next = resolve(s,key)
   return advanceBook(s,next,key)
 }
+// Recomputed when replaying. Keep presentation data out of saves and the event log.
+export const losses = new WeakMap<State['history'][number], string>()
 function resolve(s:State,key:string) {
   const a = key.length === 1 && actionFor(s, key)
   if (!a || !preview(s, a)) throw Error('行动不可用')
@@ -303,7 +305,17 @@ function resolve(s:State,key:string) {
   const result =
     'd20 掷出 ' + die + ' · 需 ≥ ' + a.dc + ' · ' + (ok ? '成功' : '失败') +
     (attribute === undefined ? '' : '〔' + attributes[attribute] + (review ? '·复训' : '') + ' +' + bonus + '＝' + (die + bonus) + '〕') + '。' + outcome.result
-  return checked({ ...outcome, result })
+  const next = checked({ ...outcome, result })
+  if (!ok) {
+    const cost = [
+      ['燃料', next.fuel - s.fuel], ['体力', energy(next) - energy(s)],
+      ['信用点', next.credits - s.credits], ['损伤', next.errors - s.errors],
+      ['拦截风险', next.threat - s.threat],
+    ] as const
+    losses.set(next.history.at(-1)!, cost.filter(([,n]) => n)
+      .map(([label,n]) => label + (n > 0 ? ' +' : ' −') + Math.abs(n)).join('、') || '未扣资源')
+  }
+  return next
 }
 
 // The old replay is resolved by the old engine up to !. Preserve its nested

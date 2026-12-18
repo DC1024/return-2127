@@ -51,10 +51,10 @@ export const firstLeg: Action = {
   result: '系缆松开。穿过碎石带后，我们靠上了环带中转站的栈桥。',
   fuel: -1,
 }
-export function legAction(s: State): Action {
+export function legAction(s: State, forecast = false): Action {
   if (boarded(s)) return firstLeg
   const extra = Number(s.overload > 0 && s.route === 'frt') + Number(has(s, 'tax'))
-  const saved = Number(has(s, 'saving')) + Number(has(s, 'beacon') && s.seed % 3 === 0)
+  const saved = Number(has(s, 'saving')) + Number(!forecast && has(s, 'beacon') && s.seed % 3 === 0)
   const token = shipment(s)
   const pickup = token && (has(s, 'redirect') || (done(s, 'RES-12') && !has(s, 'held'))) ? token : undefined
   const n = s.station + 1

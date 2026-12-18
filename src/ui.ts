@@ -1,3 +1,4 @@
+import { departureHint, failureHint } from './guidance.ts'
 import { account, affordable, embark, points, post, rotation, tuition } from './account.ts'
 import { bonusFor, emptyKit, initialPlan, jobs, selected, status, tasks } from './logbook.ts'
 import { catalog, describe, field, gear, outfit } from './outfit.ts'
@@ -110,6 +111,9 @@ function theme() {
     : 'M14 10a4 4 0 1 1-8 0 4 4 0 1 1 8 0M10 1v3m0 12v3M1 10h3m12 0h3M3.5 3.5l2 2m9 9 2 2m0-13-2 2m-9 9-2 2'
   set('theme', svg(icon) + '<span>' + mode + '模式</span>')
 }
+function departureChoices(a: Action) {
+  return '<p>' + departureHint(s,a) + '</p><div id="choices">' + renderAction(a,-1) + '</div>'
+}
 function renderAction(a: Action, i: number | TrialKey) {
   const delta = preview(s, a)
   const item = (label: string, n: number) =>
@@ -154,10 +158,10 @@ function renderAction(a: Action, i: number | TrialKey) {
       ) +
       (key === 'R' ? mark('跳过本回合', 'chance') : '') +
       item('体力', delta.stamina) +
-      item(fail && delta.fuel !== fail.fuel ? '成功燃料' : '燃料', delta.fuel) +
+      (i === -1 ? '' : item(fail && delta.fuel !== fail.fuel ? '成功燃料' : '燃料', delta.fuel)) +
       item(fail && delta.credits !== fail.credits ? '成功信用点' : '信用点', delta.credits) +
       item(fail && delta.traces !== fail.traces ? '成功航迹' : '航迹', delta.traces) +
-      cost(delta, fail ? '成功后' : '') +
+      cost(delta, fail ? '成功后' : i === -1 ? '若无其他补给，' : '') +
       (fail
         ? item('失败体力', fail.stamina !== delta.stamina ? fail.stamina : 0) +
           item('失败燃料', fail.fuel !== delta.fuel ? fail.fuel : 0) +
@@ -397,6 +401,11 @@ function verdict(target: HTMLElement = $('content')) {
   box.className = 'verdict recap' + (roll[3] === '失败' ? ' miss' : '')
   box.innerHTML = die + '<div><strong>掷出 ' + roll[1] + '</strong><small>' + (roll[4] ? roll[4] + ' · ' : '') + '需要 ≥' + roll[2] + '</small></div><b>' + roll[3] + '</b>'
   target.prepend(box)
+  if (roll[3] === '失败') {
+    const detail = document.createElement('p')
+    detail.textContent = failureHint(s)
+    box.after(detail)
+  }
 }
 let dreamFrame = -1
 function show() {
@@ -460,7 +469,7 @@ function show() {
       port(s) ? '等待离港' : '准备启程',
       places[s.station],
       prev,
-      '<div id="choices">' + renderAction(legAction(s), -1) + '</div>',
+      departureChoices(legAction(s, true)),
     )
     return
   }
@@ -471,7 +480,7 @@ function show() {
       '已登船，尚未离港',
       '殖民地航港 · 等待放行',
       prev + '\n舱门合拢，系缆还没松。等航港放行，我们就往环带中转站去。',
-      '<div id="choices">' + renderAction(firstLeg, -1) + '</div>',
+      departureChoices(firstLeg),
     )
     return
   }
