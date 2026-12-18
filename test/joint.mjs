@@ -17,3 +17,12 @@ for (const contacts of [[],['frt'],['res'],['frt','res']]) {
   assert.equal(s.rng,4)
 }
 console.log('PASS joint departure receipts require both contact and open channel')
+import { encounter, replay } from '../src/journey.ts'
+const corridor = replay('0.3.6/4/0/0/1/0000024--/A-CB-AAC-ACA-BBC-AB-')
+assert.equal(corridor.id,'FRT-06')
+assert.match(encounter(corridor).body,/两份记录对上/)
+for(const proof of [[],['notes'],['survey'],['wreck'],['survey','wreck']]){
+  const view=encounter({...corridor,flags:proof})
+  assert.equal(view.body.includes('两份记录对上'),proof.length===2)
+  assert.deepEqual(view.options.map(a=>[a.fuel,a.dc,a.stamina]),encounter(corridor).options.map(a=>[a.fuel,a.dc,a.stamina]))
+}
