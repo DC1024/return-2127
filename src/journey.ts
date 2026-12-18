@@ -1,3 +1,4 @@
+import { jointLetter, receiveJoint } from './joint.ts'
 import { cargoLandfall, cargoStory } from './cargo.ts'
 import { mihe, landfall } from './mihe.ts'
 import { rimStory, rimLandfall } from './rim.ts'
@@ -20,7 +21,7 @@ export const rulesVersion = (s: State) => s.progression ? (s.fixedNavigationDC ?
 export function ending(s: State) {
   const body = core.ending(s)
   if (!s.miheArc || s.end !== 'earth') return body
-  const memory = [landfall(s), s.cargoArc ? cargoLandfall(s) : '', s.rimArc ? rimLandfall(s) : ''].filter(Boolean).join('\n')
+  const memory = [landfall(s), jointLetter(s), s.cargoArc ? cargoLandfall(s) : '', s.rimArc ? rimLandfall(s) : ''].filter(Boolean).join('\n')
   return memory ? body.replace('\n2127 年', '\n' + memory + '\n2127 年') : body
 }
 export const capacity = 6
@@ -267,7 +268,9 @@ function commit(s: State, a: Action, key: string) {
 }
 export function depart(s: State) {
   if (!core.awaitingDeparture(s) || !s.fuel || s.end) throw Error('不可离港')
-  return commit(s, legAction(s), '-')
+  const arrived = commit(s, legAction(s), '-')
+  receiveJoint(arrived)
+  return arrived
 }
 export function actionFor(s: State, key: string) {
   return key === 'R' ? rest(s) : /^[XYZV]$/.test(key) ? navigationActions(s)[key as TrialKey] : options(s)['ABCD'.indexOf(key)]

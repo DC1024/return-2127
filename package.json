@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "tsc --noEmit",
-    "test": "node test/coverage.mjs && node test/audit.mjs && node test/journey.mjs && node test/rim.mjs && node test/navigation.mjs && node test/simulation.mjs && node test/achievements.mjs",
+    "test": "node test/coverage.mjs && node test/audit.mjs && node test/journey.mjs && node test/rim.mjs && node test/navigation.mjs && node test/simulation.mjs && node test/achievements.mjs && node test/joint.mjs",
     "smoke": "python test/smoke.py",
     "pages": "npm run build && node -e \"require('node:fs').copyFileSync('2127-v'+require('./package.json').version+'.html','docs/index.html')\""
   },
