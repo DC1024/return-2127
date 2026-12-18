@@ -15,16 +15,31 @@ export const earthLight = `<svg class="earth-light" aria-hidden="true" viewBox="
 const queue:number[]=[]
 let timer=0
 const bar=document.getElementById('award-notice')!
+let remaining=0,started=0
+function resume() {
+  if (bar.hidden || document.hidden || timer) return
+  started=performance.now()
+  timer=window.setTimeout(()=>{timer=0;next()},remaining)
+}
+document.addEventListener('visibilitychange',()=>{
+  if (!document.hidden) resume()
+  else if (timer) {
+    clearTimeout(timer)
+    remaining=Math.max(0,remaining-(performance.now()-started))
+    timer=0
+  }
+})
 function next() {
   const id=queue.shift()
   if (id===undefined) return clearAwards()
   bar.hidden=false
   bar.innerHTML=earthLight+'<div>成就解锁<strong>'+achievements[id][0]+'</strong></div>'
-  timer=window.setTimeout(next,3200)
+  remaining=5000
+  resume()
 }
 export function announce(ids:number[]) {
   queue.push(...ids)
-  if (!timer && queue.length) next()
+  if (bar.hidden && queue.length) next()
 }
 export function clearAwards() {
   window.clearTimeout(timer)

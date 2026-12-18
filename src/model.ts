@@ -75,6 +75,7 @@ export type State = {
   cargoArc?: true // Rules 0.3.2 onward
   rimArc?: true // Rules 0.3.3 onward
   progression?: Loadout // Rules 0.3.4 onward
+  mobilePreview?: boolean
   originalStory?: boolean
   storyGrowth?: boolean
   plan?: import('./logbook.ts').Plan

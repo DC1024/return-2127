@@ -205,6 +205,8 @@ let onHome = true
 let drawn = false
 function menu() {
   clearAwards()
+  pendingAwards=[]
+  $('content').classList.remove('reading')
   window.clearTimeout(timer)
   onHome = true
   sky(true)
@@ -255,7 +257,9 @@ function home() {
 const compact=$('compact')
 const fullPanel=document.querySelector('header nav')!
 function resourceVisibility() {
-  compact.hidden=onHome || fullPanel.getBoundingClientRect().bottom>0
+  const edge=fullPanel.getBoundingClientRect().bottom
+  compact.hidden=onHome || edge>0
+  $('award-notice').style.top=Math.max(0,edge,compact.getBoundingClientRect().bottom)+6+'px'
 }
 window.addEventListener('scroll',resourceVisibility,{passive:true})
 window.addEventListener('resize',resourceVisibility)
@@ -328,20 +332,34 @@ const intro = [
   },
 ]
 function dialogue(g:State) {
-  const done=g.history.filter(h=>h.id==='LOG' && h.station===g.station)
+  const last=g.history.at(-1)
+  const result=last?.id==='LOG' && !last.arrival ? last : undefined
   const available=tasks(g)
-  if (!available.length && !done.length) return ''
+  if (!available.length && !result) return ''
   const repair=available.some(t=>t.key==='i') && available.some(t=>t.key==='j')
-  return '<section class="station-work"><h2>站内操作</h2><p>可跳过。独立操作可依次进行，不推进航程。'+
-    (repair?'两种换阀办法任选一种。':'')+'</p>'+
-    done.map(h=>'<button disabled class="conversation finished-task" data-done="'+h.key+'">✓ 已完成 · '+h.action+
-      '</button>'+(h===g.history.at(-1)?'<p class="work-result">'+h.result+'</p>':'')).join('')+
-    available.map(t=>{
-      const short=t.cost>energy(g)
-      return '<button class="secondary conversation" data-task="'+t.key+'" '+
-        (short?'disabled':'')+'>'+t.label+(short?' · 体力不足，需 '+t.cost+' 点，当前 '+energy(g)+' 点':
-        t.cost?' · 体力 −'+t.cost:'')+'</button>'
-    }).join('')+'</section><h2 class="route-heading">'+(awaitingDeparture(g)?'离港':'选择路线 · 选一项')+'</h2>'
+  const rows=available.map(t=>{
+    const short=t.cost>energy(g)
+    return '<button class="secondary conversation" data-task="'+t.key+'" '+
+      (short?'disabled':'')+'>'+t.label+(short?' · 体力不足，需 '+t.cost+' 点，当前 '+energy(g)+' 点':
+      t.cost?' · 体力 −'+t.cost:'')+'</button>'
+  })
+  if (result) rows.splice(workIndex,0,'<p class="work-result" role="status">'+result.result+'</p>')
+  return '<section class="station-work"><h2>站内操作</h2>'+
+    (repair?'<p>两种换阀办法任选一种。</p>':'')+rows.join('')+
+    '</section><h2 class="route-heading">'+(awaitingDeparture(g)?'离港':'选择路线 · 选一项')+'</h2>'
+}
+let workIndex=0
+const mobile=matchMedia('(max-width:760px),(max-height:500px)')
+function pastBanner() {
+  return mobile.matches && document.querySelector('.scene')!.getBoundingClientRect().bottom<=Math.max(0,compact.getBoundingClientRect().bottom+8)
+}
+function positionCard(reading:boolean) {
+  $('content').classList.toggle('reading',reading)
+  if (reading) {
+    const top=$('content').getBoundingClientRect().top + window.scrollY
+    window.scrollTo(0,Math.max(0,top-48-($('award-notice').hidden?0:82)))
+  } else window.scrollTo(0,0)
+  resourceVisibility()
 }
 function scene(
   mode: Scene,
@@ -406,7 +424,7 @@ function animateRoll(dc: number, reveal: () => void, check = '') {
   const paint = rollingDie(cube, gentle ? 0 : Math.max(0, Math.min(258, (box.clientWidth-96)*.52)))
   paint(0)
   const pips = box.querySelectorAll('i')
-  box.scrollIntoView({ block: 'nearest' })
+  if (!mobile.matches) box.scrollIntoView({ block: 'nearest' })
   let last = 0, elapsed = 0, face = -1
   function frame(now: number) {
     if (!document.hidden) {
@@ -443,7 +461,16 @@ function verdict(target: HTMLElement = $('content')) {
   }
 }
 let dreamFrame = -1
+let pendingAwards:number[]=[]
 function show() {
+  renderCard()
+  if (pendingAwards.length && !onHome) {
+    announce(pendingAwards)
+    pendingAwards=[]
+    resourceVisibility()
+  }
+}
+function renderCard() {
   if (onHome) return
   window.clearTimeout(timer)
   persist()
@@ -531,7 +558,7 @@ function show() {
       '<div class="epilogue"><h2>' + book[s.id].title + '</h2>' +
       '<p id="story">' + (prev ? prev + '\n' : '') + body + '</p>' +
       (s.plan && !s.storyGrowth ? '<p>返航日志 · '+status(s)+'</p>' : '') +
-      (data.awards?.length ? '<p>本次成就 · ' + data.awards.map(i=>achievements[i][0]).join('、') + '</p>' : '') +
+      (data.awards?.length ? '<p>本局解锁 · ' + data.awards.map(i=>achievements[i][0]).join('、') + '</p>' : '') +
       '<div class="actions">' + btn('awards', '成就') + btn('review', '航行日志') + btn('training', '专长') +
       btn('new', '返回首页', true) + '</div></div>')
     paintReport($('finale') as HTMLCanvasElement, s.end === 'earth')
@@ -576,7 +603,7 @@ function rewards(prior:State) {
   const awards=recordAchievements(prior,s)
   if (awards.length) {
     data.awards=[...(data.awards ?? []),...awards]
-    announce(awards)
+    pendingAwards.push(...awards)
   }
   unlockNotice=notes.join('　')
   if (s.end) data.last=code(s)
@@ -585,6 +612,7 @@ function choose(key: string) {
   if (onHome || rolling || dreamFrame >= 0 || data.intro || s.end || panel.open) return
   const action = actionFor(s, key)
   if (!action || !preview(s, action)) return
+  const reading=pastBanner()
   const prior = s
   s = step(s, key)
   rewards(prior)
@@ -600,7 +628,8 @@ function choose(key: string) {
     rolling = false
     document.querySelector('header')!.inert = false
     show()
-    if (action.dc) expose('.verdict')
+    positionCard(reading)
+    if (action.dc && (!mobile.matches || reading && s.end || innerHeight<500 && !reading && $('content').getBoundingClientRect().top>innerHeight-86)) expose('.verdict')
     if (s.end && sounded && !data.mute) {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (settled === s && !data.mute && !document.hidden) void finish(s.end === 'earth')
@@ -609,12 +638,13 @@ function choose(key: string) {
       chime(s.fuel === 0 ? 'low' : s.id === 'MAIN-02' ? 'signal' : 'tap', data.mute)
     }
   }
-  window.scrollTo(0, 0)
   if (action.dc && !s.simulation?.pass && diceMode !== 'instant') {
     rolling = true
     persist()
     document.querySelector('header')!.inert = true
     animateRoll(action.dc, reveal, action.attribute === undefined ? '' : attributes[action.attribute])
+    positionCard(reading)
+    if (innerHeight<500) expose('.rolling')
   } else reveal()
 }
 function modal(title: string, body: string) {
@@ -963,14 +993,27 @@ document.addEventListener('click', (e) => {
   }
   if (button.dataset.task && !onHome && !rolling && !data.intro && dreamFrame<0 && (s.storyGrowth ? !panel.open : panel.open) && !button.disabled) {
     const prior=s
+    const workTop=button.getBoundingClientRect().top
+    workIndex=Array.from(document.querySelectorAll('.station-work [data-task]')).indexOf(button)
+    button.disabled=true
     s=step(s,button.dataset.task)
     panel.close()
     rewards(prior)
     if (!s.storyGrowth && !unlockNotice) unlockNotice=s.recap
     show()
     if (s.storyGrowth) {
-      const result=$('content').querySelector<HTMLElement>('[data-done="'+button.dataset.task+'"]')
-      result?.scrollIntoView({block:'center'})
+      const result=$('content').querySelector<HTMLElement>('.work-result')
+      if (result) {
+        if (!reduceMotion.matches) {
+          const flash=document.createElement('span')
+          flash.className='work-flash'
+          flash.textContent='✓ 已完成'
+          result.prepend(flash)
+          window.setTimeout(()=>flash.remove(),950)
+        }
+        window.scrollBy(0,result.getBoundingClientRect().top-workTop)
+        resourceVisibility()
+      }
     }
     return
   }
@@ -1095,12 +1138,13 @@ document.addEventListener('click', (e) => {
       break
     case 'depart':
       if (awaitingDeparture(s) && !panel.open) {
+        const reading=pastBanner()
         const before = s
         s = depart(s)
         rewards(before)
         if (s.station === 4 && dream(s)) dreamFrame = 0
         show()
-        window.scrollTo(0, 0)
+        positionCard(reading)
       }
       break
     case 'skip':

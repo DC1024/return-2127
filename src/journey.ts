@@ -13,7 +13,8 @@ import { attributes, navigationActions, packLoadout, unpackLoadout } from './pro
 import type { Loadout, TrialKey } from './progression.ts'
 export { awaitingDeparture, boarded, firstLeg } from './rules.ts'
 
-export const version = '0.3.8'
+export const version = '0.3.9'
+export const mobileVersion = '0.3.8'
 export const firstStoryVersion = '0.3.7'
 export const manualVersion = '0.3.6'
 export const difficultyVersion = '0.3.5'
@@ -22,7 +23,7 @@ export const rimVersion = '0.3.3'
 export const cargoVersion = '0.3.2'
 export const miheVersion = '0.3.1'
 export const previous = '0.3.0'
-export const rulesVersion = (s: State) => s.storyGrowth ? (s.originalStory ? firstStoryVersion : version) : s.plan ? manualVersion : s.progression ? (s.fixedNavigationDC ? fixedDCVersion : difficultyVersion) : s.rimArc ? rimVersion : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
+export const rulesVersion = (s: State) => s.storyGrowth ? (s.originalStory ? firstStoryVersion : s.mobilePreview ? mobileVersion : version) : s.plan ? manualVersion : s.progression ? (s.fixedNavigationDC ? fixedDCVersion : difficultyVersion) : s.rimArc ? rimVersion : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
 export function ending(s: State) {
   const body = core.ending(s)
   if (!s.miheArc || s.end !== 'earth') return body
@@ -335,9 +336,9 @@ export function code(s: State) {
 }
 export function replay(raw: string): State {
   const text = raw.trim()
-  if (![version, firstStoryVersion, manualVersion, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
+  if (![version, mobileVersion, firstStoryVersion, manualVersion, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
   const fields = text.split('/')
-  const story = fields[0] === version || fields[0] === firstStoryVersion
+  const story = fields[0] === version || fields[0] === mobileVersion || fields[0] === firstStoryVersion
   const current = story || fields[0] === manualVersion
   const upgraded = current || fields[0] === difficultyVersion || fields[0] === fixedDCVersion
   const moves = fields.at(-1)!
@@ -352,6 +353,7 @@ export function replay(raw: string): State {
     if (story && (plan.job!=='-' || plan.offers!=='024')) throw Error('剧情航程无需预选委托')
     let state = fresh(seed.seed,seed.start,+fields[3],seed.difficulty,kit,plan,story)
     if (fields[0] === firstStoryVersion) state.originalStory=true
+    if (fields[0] === mobileVersion) state.mobilePreview=true
     for (const key of moves) state = key==='-' ? depart(state) : step(state,key)
     return state
   }

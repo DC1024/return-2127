@@ -7,7 +7,7 @@ with sync_playwright() as w:
  def game(path,version='0.3.7',difficulty=1,width=360,seed=2127001):
   p=b.new_page(is_mobile=True,has_touch=True,viewport={'width':width,'height':688},offline=True,reduced_motion='reduce',user_agent='Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36')
   p.set_default_timeout(5000)
-  code=f'{version}/{seed}/0/0/{difficulty}/'+('0000024--/' if version in ['0.3.7','0.3.8'] else '')+path
+  code=f'{version}/{seed}/0/0/{difficulty}/'+('0000024--/' if version in ['0.3.7','0.3.8','0.3.9'] else '')+path
   data=dict(version=version,code=code,owned=0,started=True,intro=False,mute=True,runId='a'*32)
   p.add_init_script("if(!localStorage.length)localStorage.setItem('return2127."+version+"',JSON.stringify("+json.dumps(data)+"))")
   p.goto((Path(__file__).resolve().parents[1]/'docs/index.html').as_uri())
@@ -31,12 +31,26 @@ with sync_playwright() as w:
   assert not p.is_visible('#compact')
   for key in 'fc':
    p.tap('[data-task='+key+']')
-   assert p.is_disabled('[data-done='+key+']')
+   assert not p.locator('[data-task='+key+']').count()
    assert p.locator('.work-result').is_visible()
   assert '下一跳｜净耗 1 格' in p.inner_text('.forecast')
   assert '未知' not in p.inner_text('.forecast')
   assert p.is_enabled('#depart')
+  assert '可跳过。独立操作' not in p.inner_text('#content')
+  p.set_viewport_size({'width':width,'height':365})
+  p.evaluate('scrollTo(0,document.body.scrollHeight)')
+  p.wait_for_selector('#compact')
   p.tap('#depart')
+  p.wait_for_selector('#compact')
+  assert 38<=p.locator('#content').bounding_box()['y']<=52
+  assert not p.locator('.finished-task').count()
+  p.evaluate('scrollTo(0,0)')
+  p.wait_for_selector('#compact',state='hidden')
+  assert p.is_visible('#settings')
+  p.close()
+  p=game('','0.3.9',width=width)
+  p.tap('[data-key=A]')
+  assert p.evaluate('scrollY')==0
   p.close()
   for path,energy in [('A-CA-AAAf-AAA-ABm',0),('A-CA-AAAf-AAA-AAm',1)]:
    p=game(path,width=width,seed=31)
@@ -45,33 +59,41 @@ with sync_playwright() as w:
    assert '体力 '+str(energy) in p.inner_text('#compact')
    assert '成功率 60%' in p.inner_text('[data-key=A]') and 'd20' not in p.inner_text('#choices')
    if energy:
+    p.locator('[data-task=n]').evaluate("e=>e.scrollIntoView({block:'center'})")
+    previous=p.locator('[data-task=n]').bounding_box()['y']
     p.tap('[data-task=n]')
-    assert p.is_disabled('[data-done=n]')
+    assert not p.locator('[data-task=n]').count()
     assert '带出窄缝' in p.inner_text('.work-result')
-    assert 40<p.locator('.work-result').bounding_box()['y']<650
+    assert abs(previous-p.locator('.work-result').bounding_box()['y'])<4,(previous,p.locator('.work-result').bounding_box())
     assert p.inner_text('#energy b')=='0'
-    saved=p.evaluate("localStorage.getItem('return2127.0.3.8')")
+    saved=p.evaluate("localStorage.getItem('return2127.0.3.9')")
     assert json.loads(saved)['code'].endswith('mn'),saved
     p.wait_for_timeout(450)
     p.reload()
-    restored=p.evaluate("localStorage.getItem('return2127.0.3.8')")
+    restored=p.evaluate("localStorage.getItem('return2127.0.3.9')")
     assert restored==saved,(restored,saved)
     p.tap('#resume')
-    assert p.is_disabled('[data-done=n]')
+    assert not p.locator('[data-task=n]').count()
    else:
     assert p.is_disabled('[data-task=n]') and '体力不足' in p.inner_text('[data-task=n]')
    assert not p.evaluate('document.documentElement.scrollWidth>innerWidth')
    p.tap('[data-key=R]')
+   assert not p.locator('.work-result,.finished-task').count()
    p.close()
   print('PASS station work and FRT-05, swipe, exhausted and last stamina',width,flush=True)
  for version,path,difficulty,key,title in [('0.3.2','A-CB-BBB-C-BCC-A-AB-',1,'B','底联还在'),('0.3.1','A-CB-AAC-BC-BCC--RB-CC-A',2,'A','地球的灯')]:
   p=game(path,version,difficulty)
+  p.evaluate('scrollTo(0,document.body.scrollHeight)')
   p.tap('[data-key='+key+']')
   p.wait_for_selector('#award-notice .earth-light')
   assert title in p.inner_text('#award-notice')
   assert p.locator('#award-notice').bounding_box()['y']>=0
-  assert p.evaluate("document.querySelector('#award-notice').getBoundingClientRect().bottom<=document.querySelector('article').getBoundingClientRect().top")
+  assert p.evaluate("document.querySelector('#award-notice').getBoundingClientRect().bottom<innerHeight && document.querySelector('#award-notice').getBoundingClientRect().top>=document.querySelector('#compact').getBoundingClientRect().bottom")
+  assert p.locator('#award-notice').evaluate("e=>getComputedStyle(e).pointerEvents")=='none'
   if difficulty==2:
+   assert '本局解锁' in p.inner_text('#content')
+   p.wait_for_timeout(3900)
+   assert title in p.inner_text('#award-notice')
    p.locator('#award-notice strong',has_text='逆风返航').wait_for()
   p.reload()
   if p.is_enabled('#resume'):p.tap('#resume')
