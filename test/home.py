@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parents[1]
 proof = root/'evidence'
 proof.mkdir(exist_ok=True)
 url = Path(os.environ.get('HTML', root/'docs/index.html')).resolve().as_uri()
-key = 'return2127.0.3.1'
+key = 'return2127.0.3.2'
 def center(p, selector):
     r = p.locator(selector).bounding_box()
     return r['x'] + r['width']/2, r['y'] + r['height']/2
@@ -25,7 +25,7 @@ def check(p, width, height):
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=os.environ.get('CHROME') or None)
     errors = []
-    def open_page(save=None, version='0.3.1'):
+    def open_page(save=None, version='0.3.2'):
         page = b.new_page(offline=True, has_touch=True, reduced_motion='reduce')
         page.set_default_timeout(4500)
         page.on('pageerror',lambda e:errors.append(str(e)))
@@ -33,7 +33,7 @@ with sync_playwright() as pw:
             page.add_init_script("if(!localStorage.length) localStorage.setItem('return2127.%s',JSON.stringify(%s))" % (version,json.dumps(dict(save,version=version))))
         page.goto(url)
         return page
-    p=open_page(dict(code='0.3.1/2127001/0/0/1/A-AA-AAC-C-', owned=0, intro=False))
+    p=open_page(dict(code='0.3.2/2127001/0/0/1/A-AA-AAC-C-', owned=0, intro=False))
     for w,h in [(1440,810),(390,844),(320,568),(1366,768),(375,667),(768,1024)]:
         check(p,w,h)
         p.screenshot(path=proof/f'2127-menu-{w}.png',full_page=True)
@@ -72,7 +72,7 @@ with sync_playwright() as pw:
     p.close()
     print('PASS empty slot, theme, sound, start and reload before skipping intro')
 
-    p=open_page(dict(code='0.3.1/42/4/0/1/',owned=0,intro=True,started=False,mute=True))
+    p=open_page(dict(code='0.3.2/42/4/0/1/',owned=0,intro=True,started=False,mute=True))
     p.set_viewport_size(dict(width=320,height=568))
     p.tap('#lessons')
     p.tap('[data-learn="0"]')
@@ -80,7 +80,7 @@ with sync_playwright() as pw:
     p.tap('#close')
     p.tap('[data-mode="2"]')
     p.tap('#begin')
-    assert state()['started'] and state()['code']=='0.3.1/42/4/1/2/'
+    assert state()['started'] and state()['code']=='0.3.2/42/4/1/2/'
     locked('#training')
     p.tap('#skip')
     assert p.get_attribute('#content','data-event')=='MAIN-01'

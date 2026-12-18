@@ -114,7 +114,7 @@ with sync_playwright() as pw:
             p.wait_for_timeout(400)
             assert a and a==sky(p)
         roll(p,'key' if reduced else 'tap','A','掷出 15 需要 ≥5 成功',reduced)
-        assert p.evaluate("JSON.parse(localStorage.getItem('return2127.0.3.1')).code").endswith('/A-AA-AAA-A')
+        assert p.evaluate("JSON.parse(localStorage.getItem('return2127.0.3.2')).code").endswith('/A-AA-AAA-A')
         p.close()
 
     for setting in ['full','instant']:
