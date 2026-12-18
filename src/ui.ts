@@ -187,6 +187,12 @@ function renderAction(a: Action, i: number | TrialKey) {
   )
 }
 const difficultyNames = ['简单', '普通', '困难']
+let draftDifficulty: Difficulty = 1
+function previewDifficulty(mode:Difficulty) {
+  draftDifficulty=mode
+  panel.querySelectorAll<HTMLElement>('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===String(mode))))
+  set('difficulty-detail','随机补给机会：'+[75,50,25][mode]+'%<br>航行属性检定：≥ '+(10+mode))
+}
 let nextDifficulty: Difficulty = 1
 try {
   const saved = localStorage.getItem('return2127.difficulty')
@@ -922,11 +928,7 @@ document.addEventListener('click', (e) => {
   if (button.dataset.mode !== undefined) {
     const mode = Number(button.dataset.mode) as Difficulty
     if (onHome && panel.open && levels[mode]) {
-      nextDifficulty=mode
-      try {localStorage.setItem('return2127.difficulty',String(mode))} catch {}
-      panel.close()
-      menu()
-      $('difficulty').focus()
+      previewDifficulty(mode)
     }
     return
   }
@@ -964,7 +966,15 @@ document.addEventListener('click', (e) => {
     case 'difficulty':
       modal('新航程难度','<div class="levelSelect">'+difficultyNames.map((name,i)=>
         '<button class="secondary" data-mode="'+i+'" aria-pressed="'+(i===nextDifficulty)+'">'+name+'</button>').join('')+
-        '</div><p>随机补给机会依次为 75%、50%、25%。航行属性检定需达到 10、11、12。</p>'+btn('back','取消'))
+        '</div><p id="difficulty-detail" aria-live="polite"></p><div class="actions">'+btn('save-mode','确定',true)+btn('back','取消')+'</div>')
+      previewDifficulty(nextDifficulty)
+      break
+    case 'save-mode':
+      nextDifficulty=draftDifficulty
+      try {localStorage.setItem('return2127.difficulty',String(nextDifficulty))} catch {}
+      panel.close()
+      menu()
+      $('difficulty').focus()
       break
     case 'field':
       modal('返航日志 · '+places[s.station],field(s)+btn('back','返回'))

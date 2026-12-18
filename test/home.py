@@ -81,6 +81,7 @@ with sync_playwright() as pw:
     p.tap('#close')
     p.tap('#difficulty')
     p.tap('[data-mode="2"]')
+    p.tap('#save-mode')
     p.tap('#begin')
     assert state()['started'] and state()['code']==current+'/42/4/0/2/0000024--/'
     locked('#training')
@@ -95,6 +96,7 @@ with sync_playwright() as pw:
     p.tap('#home')
     p.tap('#difficulty')
     p.tap('[data-mode="0"]')
+    p.tap('#save-mode')
     locked('#lessons')
     p.tap('#preferences')
     locked('#manage')
@@ -120,6 +122,7 @@ with sync_playwright() as pw:
     p.tap('#home')
     p.tap('#difficulty')
     p.tap('[data-mode="0"]')
+    p.tap('#save-mode')
     p.tap('#begin')
     p.tap('#confirm')
     assert state()['code'].endswith('/4/0/0/0000135--/') and state()['intro']
