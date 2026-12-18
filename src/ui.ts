@@ -1,3 +1,4 @@
+import { achievements, achieved, recordAchievements } from './achievements.ts'
 import { disabled, readSimulation, refill, simulationKey, snapshot, titleSequence } from './simulation.ts'
 import { rollingDie } from './d20.ts'
 import { starlight } from './starlight.ts'
@@ -474,7 +475,8 @@ function show() {
     set('content', report(s, balance(data), rollLine, difficultyNames[s.difficulty]) +
       '<div class="epilogue"><h2>' + book[s.id].title + '</h2>' +
       '<p id="story">' + (prev ? prev + '\n' : '') + body + '</p>' +
-      '<div class="actions">' + btn('review', '航行日志') + btn('training', '学习专长') +
+      (data.awards?.length ? '<p>本次成就 · ' + data.awards.map(i=>achievements[i][0]).join('、') + '</p>' : '') +
+      '<div class="actions">' + btn('awards', '成就') + btn('review', '航行日志') + btn('training', '学习专长') +
       btn('new', '返回首页', true) + '</div></div>')
     paintReport($('finale') as HTMLCanvasElement, s.end === 'earth')
     verdict(document.querySelector<HTMLElement>('.epilogue')!)
@@ -513,6 +515,11 @@ function choose(key: string) {
     const saved = unlockNavigation(skill)
     if (saved.isNew) unlockNotice = '已解锁「' + navigation[skill] + '」。下次出航可在配装里携带。' +
       (saved.stored ? '' : '此浏览器未保存该解锁，本页内可用。')
+  }
+  const awards = recordAchievements(prior,s)
+  if (awards.length) {
+    data.awards = [...(data.awards ?? []), ...awards]
+    unlockNotice += ' 成就达成 · ' + awards.map(i=>achievements[i][0]).join('、')
   }
   if (s.end && !s.simulation) {
     data.last = code(s)
@@ -844,7 +851,7 @@ function settings() {
       balance(data) +
       '</p><p>首页难度只用于新航程。简单、普通、困难的随机补给机会分别为 75%、50%、25%。每站只判一次，深空不能买油。已约定的工钱、凭证与人情另算。</p><p>体力上限 6。抵达第 2、3、5、7 站恢复 1。剩余不超过 2 点时可按 R 放弃普通机会，休息恢复 3 点。</p><p>掷出点数达到门槛即成功。失败仍扣标明的付出。必成行动不掷骰，执行成功也可能有代价。</p><p>每次抵达或中断后获得 1 点航迹。每项专长花费 1 点，仅在开航前学习。</p><div class="actions">' +
       (!onHome ? btn('toMenu', '返回首页') : s.end ? btn('result', '查看结局') : '') +
-      btn('manage', '航迹与专长') + btn('loadout-next', '下局配装') +
+      btn('awards', '成就') + btn('manage', '航迹与专长') + btn('loadout-next', '下局配装') +
       (canImport(data) ? btn('transfer', '迁移旧档') : '') +
       '</div>' +
       '<p>点击行动或按 A / B / C / D（新检定可按 X / Y / Z）。燃料见底后只有一次行动，仍无油就中断。可以购油或核销有效凭证。船队援助和维修工单需要相应条件，每局各限一次。信用点用完仍可航行。</p>' +
@@ -880,6 +887,7 @@ function start(seed: number) {
   }
   frame = 0
   dreamFrame = -1
+  data.awards = []
   data.started = true
   unlockNotice = ''
   const chosen = copyKit(nextKit)
@@ -970,6 +978,11 @@ document.addEventListener('click', (e) => {
     return
   }
   switch (button.id) {
+    case 'awards':
+      modal('成就 · ' + achievements.filter((_,i)=>achieved(i)).length + '/7',
+        achievements.map(([name,hint],i) => '<h3>' + (achieved(i) ? '已达成 · ' : '未达成 · ') +
+          name + '</h3><p>' + hint + '</p>').join('') + btn('back','返回'))
+      break
     case 'simulation':
       simulationPanel()
       break

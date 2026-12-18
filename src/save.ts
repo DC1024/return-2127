@@ -5,6 +5,7 @@ import { version as classic, priorVersion, getSkills, skills, price, learned } f
 import type { State } from './model.ts'
 
 export type Save = {
+  awards?: number[]
   game: State
   intro: boolean
   mute: boolean
@@ -94,6 +95,7 @@ function restore(raw: Record<string, unknown>): Save {
   const imported = ['0.1.1', '0.1.2', '0.1.3', '0.1.4'].find((x) => x === raw.imported)
   return {
     game,
+    awards: Array.isArray(raw.awards) ? raw.awards.filter(i => Number.isInteger(i) && i >= 0 && i < 7) : [],
     owned,
     // Old files opened on the intro automatically. A dismissed intro or any
     // settled event signals an existing run; untouched intros had no lock.
@@ -138,6 +140,7 @@ export function save(s: Save) {
   try {
     if (s.game.simulation || protect || localStorage.getItem(name) !== lastWritten) return false
     const text = JSON.stringify({
+      awards: s.awards,
       version: rulesVersion(s.game),
       code: code(s.game),
       intro: s.intro,
