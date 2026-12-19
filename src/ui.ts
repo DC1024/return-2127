@@ -396,7 +396,7 @@ function showStation(prev:string) {
   const next=groups[(groups.indexOf(active)+1)%groups.length]
   $('content').dataset.event=pump?'pump-test':'station-'+active.key
   const controls=active.rows.map(t=>taskButton(t,s)).join('')+
-    (groups.length>1?btn('next-work','换一件事 · '+next.title):'')+
+    (groups.length>1?btn('next-work','查看下一项 · '+next.title):'')+
     btn('defer-work',pump && s.id==='EXL-04' && s.station===3?'暂不试机，先去接驳口。仍可跟船。':'循原航路前行')
   scene(port(s)?'dock':'night',active.face,active.title,places[s.station]+(pump?' · 修理坞':' · 途中停留')+(s.stationChoices?' · <span class="optional-task">可选任务</span>':''),
     active.body,'<div class="workshop">'+controls+'</div>',prev,true)
