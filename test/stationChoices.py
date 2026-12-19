@@ -41,6 +41,14 @@ with sync_playwright() as w:
             mask={'h':1,'i':2,'n':4}.get(k,0) if l=='D' else 0
             raw=load(p,k,mask)
             assert p.locator('[data-local]').evaluate_all("els=>els.map(e=>e.dataset.local).join('')")==('ABCD' if mask else 'ABC')
+            assert p.inner_text('.optional-task')=='可选任务'
+            action=p.locator('[data-local='+l+']')
+            hint=action.locator('.station-preview').inner_text()
+            assert hint and 'undefined' not in hint and '燃油' not in hint
+            assert action.evaluate("e=>e.scrollWidth<=e.clientWidth && e.querySelector('small').getBoundingClientRect().top>=e.querySelector('.action-text').getBoundingClientRect().bottom")
+            def resources():
+                return [int(p.inner_text('#'+x+' b')) for x in ('energy','money','fuel')]
+            start=resources()
             if l=='D':
                 skill={'h':'航港调度','i':'简易维修','n':'盲区导航'}[k]
                 d=p.locator('[data-local=D]')
@@ -66,6 +74,8 @@ with sync_playwright() as w:
             assert get(p)['code']==raw['code']+token,(k,l,get(p))
             assert p.is_visible('#nav-notice')
             assert paid(p)==int((k=='h' and l in 'AD') or (k=='i' and l in 'ABD'))
+            assert ('成长点 +1' in hint)==bool(paid(p))
+            assert [a-b for a,b in zip(start,resources())]==[int('体力 −1' in hint),int('信用点 −1' in hint),0],(k,l,hint)
             if k in 'ps':
                 assert bool(get(p,'return2127.navigation.v1'))==(l=='A')
             if l=='D' or (k=='i' and l=='C'):
@@ -78,11 +88,13 @@ with sync_playwright() as w:
                     p.evaluate('([slot,data])=>localStorage.setItem(slot,JSON.stringify(data))',[slot,raw])
                     p.reload()
                     p.click('#resume')
+                    assert '成长点' not in p.inner_text('[data-local=D]')
                     p.keyboard.press('d')
                     assert paid(p)==1 and '成长点 +1' not in p.inner_text('#nav-notice')
         print('PASS',k,flush=True)
     load(p,'i',2,(16,'B-CCBC-dCBC-'))
     assert p.is_disabled('[data-local=D]') and '信用点不足' in p.inner_text('[data-local=D]')
+    assert '成长点' not in p.inner_text('[data-local=D]')
     load(p,'n',4,(31,'A-CA-AAAf-AAA-ABm'))
     assert p.is_disabled('[data-local=A]') and p.is_enabled('[data-local=D]')
     p.keyboard.press('d')

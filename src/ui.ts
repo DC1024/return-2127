@@ -344,11 +344,41 @@ const intro = [
   },
 ]
 const station=()=>stationScenes(s,data.stationView)
+// Only describe the immediate local outcome. The following voyage is separate.
+const stationEffects:Record<string,string>={
+  a:'接单待核货', ':aB':'急药先走，不接整单', ':aC':'保留匿名底稿，不接单',
+  c:'接下检修，待试机', ':cB':'临时供水，不接检修', ':cC':'停泵，交下一班',
+  d:'带走备件，待试机', ':dB':'旧泵拆件，不再试机', ':dC':'整泵留样，不再试机',
+  u:'接下检修，接着试机', ':uB':'师傅负责试机', ':uC':'氧气阀优先，不接修泵',
+  f:'记下导航零点', ':fB':'完成校零，兼顾后船', ':fC':'照亮栈桥，错过校零',
+  h:'完成签收', ':hB':'由收货组复点，不签收', ':hC':'留箱待验，不签收', ':hD':'匿名公示，完成签收',
+  i:'完成试机', j:'以值工换试机', ':iC':'让出替换阀，试机未完成', ':iD':'完成试机，备件留坞',
+  m:'记下领航窗口', ':mB':'记下窗口，兼顾后船', ':mC':'只留录音，无领航数据',
+  n:'完成领航考核', ':nB':'考核记在见习员名下', ':nC':'警示后船，撤下考核', ':nD':'完成领航考核',
+  o:'核验信号', ':oB':'只发提醒，不作核验', ':oC':'留样送检，不作核验',
+  p:'个人领用器材', ':pB':'留作公用，个人不领', ':pC':'转交搜救组，个人不领',
+  s:'个人领牌', ':sB':'转给替班工，个人不领', ':sC':'夜班共用，个人不领',
+}
+function stationPreview(g:State,t:ReturnType<typeof tasks>[number]) {
+  const tags:string[]=[]
+  if (t.cost) tags.push('<em class="cost">体力 −'+t.cost+'</em>')
+  if (t.credit) tags.push('<em class="cost">信用点 −'+t.credit+'</em>')
+  if (locked(g,t)) {
+    tags.push('<em class="cost">'+(t.cost>energy(g)?'体力不足':'信用点不足')+'</em>')
+  } else {
+    const id=data.runId ?? ''
+    // Station steps are pure and deterministic. Never post the preview to the account.
+    if (g.storyGrowth && !g.simulation && !has(g,'settled') && /^[a-f0-9]{32}$/.test(id)
+        && currentSlot() && !(id in account().paid) && has(step(g,t.key),'settled'))
+      tags.push('<em class="gain">成长点 +1</em>')
+    tags.push('<span>'+stationEffects[t.key]+'</span>')
+  }
+  return '<small class="changes station-preview">'+tags.join('')+'</small>'
+}
 function taskButton(t:ReturnType<typeof tasks>[number],g:State) {
   const short=t.cost>energy(g)
   if (g.stationChoices) {
     const k=letter(t.key)
-    const fee=t.credit?'信用点 −'+t.credit:t.cost?'体力 −'+t.cost:''
     const blocked=locked(g,t)
     // Keep the stored action label and replay history unchanged.
     const method=k==='D' && t.group ? stationChoices[t.group].d : undefined
@@ -356,7 +386,7 @@ function taskButton(t:ReturnType<typeof tasks>[number],g:State) {
       method.label.replace(/。$/,'')+'<span class="station-skill">（'+skills[method.skill]+'）</span>'
     return '<button class="choice" data-task="'+t.key+'" data-local="'+k+'" '+(blocked?'disabled':'')+
       '><b>'+k+'</b><span class="action-text">'+title+'</span>'+
-      (fee?'<small class="changes"><em class="cost">'+fee+'</em>'+(blocked?'<em class="cost">'+(short?'体力不足':'信用点不足')+'</em>':'')+'</small>':'')+nextIcon+'</button>'
+      stationPreview(g,t)+nextIcon+'</button>'
   }
   return '<button class="secondary conversation" data-task="'+t.key+'" '+
     (short?'disabled':'')+'>'+t.label+(short?' · 体力不足，需 '+t.cost+' 点，当前 '+energy(g)+' 点':
@@ -371,7 +401,7 @@ function showStation(prev:string) {
   const controls=active.rows.map(t=>taskButton(t,s)).join('')+
     (groups.length>1?btn('next-work','换一件事 · '+next.title):'')+
     btn('defer-work',pump && s.id==='EXL-04' && s.station===3?'暂不试机，先去接驳口。仍可跟船。':'按原航程继续')
-  scene(port(s)?'dock':'night',active.face,active.title,places[s.station]+(pump?' · 修理坞':' · 途中停留')+(s.stationChoices?' · 选一项':''),
+  scene(port(s)?'dock':'night',active.face,active.title,places[s.station]+(pump?' · 修理坞':' · 途中停留')+(s.stationChoices?' · <span class="optional-task">可选任务</span>':''),
     active.body,'<div class="workshop">'+controls+'</div>',prev,true)
   return true
 }
