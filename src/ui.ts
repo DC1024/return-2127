@@ -363,8 +363,22 @@ function dialogue(g:State) {
       (short?'disabled':'')+'>'+t.label+(short?' · 体力不足，需 '+t.cost+' 点，当前 '+energy(g)+' 点':
       t.cost?' · 体力 −'+t.cost:'')+'</button>'
   })
-  if (result) rows.splice(workIndex,0,'<p class="work-result" role="status">'+result.result+'</p>')
-  return '<section class="station-work"><h2>站内操作</h2>'+
+  const workshop=g.id==='EXL-04' && g.station===3
+  const receipt=result && ((g.id==='EXL-02' && result.key==='d') ||
+    (workshop && (result.key==='i' || result.key==='j')))
+    ? '<p class="work-result pump-receipt" role="status"><b>故障泵 · 检修记录</b>'+result.result+'</p>' : ''
+  if (receipt && !available.length) return receipt
+  if (workshop && repair) {
+    const pump=rows.filter((_,i)=>['i','j'].includes(available[i].key))
+    const other=rows.filter((_,i)=>!['i','j'].includes(available[i].key))
+    const update=result?'<p class="work-result" role="status">'+result.result+'</p>':''
+    return update+'<section class="station-work workshop"><h2>外环矿站 · 修理坞</h2>'+
+      '<p>登船前，修理坞还有一张空工作台。先前答应修的泵，可以在这里试机。两种办法选一种，也可以直接去接驳口。</p>'+
+      pump.join('')+'</section>'+(other.length?'<section class="station-work"><h2>站内操作</h2>'+other.join('')+'</section>':'')+
+      '<h2 class="route-heading">接驳口 · 选择路线</h2>'
+  }
+  if (result && !receipt) rows.splice(workIndex,0,'<p class="work-result" role="status">'+result.result+'</p>')
+  return receipt+'<section class="station-work"><h2>站内操作</h2>'+
     (repair?'<p>两种换阀办法任选一种。</p>':'')+rows.join('')+
     '</section><h2 class="route-heading">'+(awaitingDeparture(g)?'离港':'选择路线 · 选一项')+'</h2>'
 }
@@ -839,14 +853,17 @@ function training(notice = '') {
     has(s,'repairExam')?'到外环矿站换阀试机。':'搭维修船，在白栈港答应夏岚协助检修。',
     has(s,'measured')?'在冰环按实测潮窗亲自领航。':has(s,'zeroed')?'在冰环实测潮窗，亲自领航。':'搭维修船，在白栈港校准导航零点，抵达冰环后实测并领航。',
   ]
-  const rows=skills.map((name,i)=>'<section class="lesson">'+svg(icons[i])+'<b>'+name+' · '+
-    (learned(learnedMask,i)?'已学':'未学')+'</b><p>'+uses[i]+'</p>'+
-    (learned(learnedMask,i)?'':'<p>下一步 · '+next[i]+'</p>')+'</section>').join('')
-  modal('剧情专长', '<h3>已学专长 '+getSkills(learnedMask).length+'/3</h3>'+
+  const rows=skills.map((name,i)=>{
+    const known=learned(learnedMask,i)
+    return '<section class="lesson">'+svg(icons[i])+'<div><h3>'+name+'</h3><small>'+
+      (known?'已学':'可学 · 待考核')+'</small><p>'+uses[i]+'</p>'+
+      (known?'':'<p class="requirement"><b>学习条件</b>'+next[i]+'</p>')+'</div></section>'
+  }).join('')
+  modal('剧情专长', '<h3>已学专长 '+getSkills(learnedMask).length+'/3</h3><p>每项各占一席，最多掌握三项。</p>'+
     (active(data)?'<p>本局已锁定：'+(getSkills(s.mask).join('、')||'无')+'。仅可查看，新学专长下局生效。</p>':'')+
     (notice?'<p>'+notice+'</p>':'')+rows+catalog(s)+
     '<h3>成长记录 · 技能点 '+points(a)+'</h3>'+
-    Object.entries(a.paid).reverse().map(([id,j])=>'<p>'+jobs[j][1]+' · +1　航次 '+id.slice(0,8)+'</p>').join('')+
+    Object.entries(a.paid).reverse().map(([id,j])=>'<p class="growth-line">'+jobs[j][1]+' · +1<small>航次 '+id.slice(0,8)+'</small></p>').join('')+
     '<div class="actions">'+btn('awards','成就')+btn('back','返回',true)+(canImport(data)?btn('transfer','迁移旧档'):'')+'</div>')
 }
 let trainingTimer=0
@@ -969,7 +986,7 @@ function settings() {
       '<li>部分港口能恢复体力。有休息选项时，可以放弃机会换取体力。撤离不会恢复体力。</li>' +
       '<li>行动前看好成功率和代价，失败也可能有消耗。</li>' +
       '<li>新航程中，完成货物交接或修理救援可获得技能点。</li></ul>' +
-      '<h3>回放记录</h3><p class="voyage-meta">版本 '+version+(rulesVersion(s)===version?'':' · 本局沿用 v'+rulesVersion(s))+
+      '<h3>回放记录</h3><p class="voyage-meta">版本 '+version+'-r2'+(rulesVersion(s)===version?'':' · 本局沿用 v'+rulesVersion(s))+
       '<br>种子 '+s.seed+'</p></div><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2 或 v0.3 复盘码"><div class="actions">' +
       btn('watch', '读取复盘码') +
       (data.last ? btn('last', '上局记录') : '') +
@@ -1152,8 +1169,11 @@ document.addEventListener('click', (e) => {
       break
     case 'awards':
       modal('成就 · ' + achievements.filter((_,i)=>achieved(i)).length + '/7',
-        achievements.map(([name,hint],i) => '<h3 class="badge-title">' + earthLight + (achieved(i) ? '已达成 · ' : '未达成 · ') +
-          name + '</h3><p>' + hint + '</p>').join('') + btn('back','返回'))
+        achievements.map(([name,hint],i) => {
+          const earned=achieved(i)
+          return '<section class="badge-entry'+(earned?'':' locked')+'">'+earthLight+'<div><h3>'+name+
+            '</h3><small>'+(earned?'已解锁':'未解锁')+'</small><p>'+hint+'</p></div></section>'
+        }).join('') + btn('back','返回'))
       break
     case 'simulation':
       simulationPanel()

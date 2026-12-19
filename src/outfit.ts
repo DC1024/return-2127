@@ -1,3 +1,4 @@
+import { gearIcon } from './gearIcon.ts'
 import { resultHTML } from './result.ts'
 import { account, points, tuition } from './account.ts'
 import { status, tasks } from './logbook.ts'
@@ -9,8 +10,8 @@ import { has, reachable } from './model.ts'
 import type { State } from './model.ts'
 
 export const gear = {
-  F:['◉ 旧式辨频仪','在冷掉的求救灯塔校验回波，成功后可在转运港交出记录。'],
-  W:['▤ 盖章调度牌','在转运港请值班工头担保，仍需交涉检定。'],
+  F:['旧式辨频仪','在冷掉的求救灯塔校验回波，成功后可在转运港交出记录。'],
+  W:['盖章调度牌','在转运港请值班工头担保，仍需交涉检定。'],
 }
 export const describe = (kit:Loadout) =>
   attributes.map((name,i)=>name+' '+kit.points[i]).join(' · ') + ' / ' +
@@ -20,8 +21,8 @@ export function catalog(s:State,kit?:Loadout) {
   const row = (['F','W'] as const).map(id=>{
     if (owned.has(id)) {
       const title=gear[id][0]
-      return '<section>'+(kit ? '<button class="secondary" data-nav-skill="'+id+'" aria-pressed="'+
-        (kit.equipped===id)+'">'+title+'</button>' : '<b>'+title+'</b>')+'<p>'+gear[id][1]+'</p></section>'
+      return '<section class="gear-entry">'+gearIcon(id)+'<div><small>已获得</small>'+(kit ? '<button class="secondary" data-nav-skill="'+id+'" aria-pressed="'+
+        (kit.equipped===id)+'">'+title+'</button>' : '<b>'+title+'</b>')+'<p>'+gear[id][1]+'</p></div></section>'
     }
     const radio = id==='F'
     const ready = s.plan && !s.end && (radio ? has(s,'rimSignalVerified') && s.station<=5 && reachable(s,'rim')
@@ -32,7 +33,7 @@ export function catalog(s:State,kit?:Loadout) {
       ready ? '在转运港找周领班完成交接。' : hints&2 ?
       '下次搭货船，凭工票拆账后在转运港找周领班交接。' :
       '周领班只认能签回来的工票。试着把一次转运单据完整交回来。'
-    return '<section><b>未发现 · '+(radio?'维修船遗留物':'港务所封存物')+'</b><p>'+clue+'</p></section>'
+    return '<section class="gear-entry">'+gearIcon(id,false)+'<div><small>未发现</small><b>'+(radio?'维修船遗留物':'港务所封存物')+'</b><p>'+clue+'</p></div></section>'
   }).join('')
   return '<h3>装备图鉴 · 已发现 '+owned.size+'/2</h3>'+(kit?
     '<button data-nav-skill="" class="secondary" aria-pressed="'+!kit.equipped+'">不携带</button>　携带装备 '+Number(!!kit.equipped)+'/1':'')+row
