@@ -1,3 +1,4 @@
+import { letter, locked } from './stationChoices.ts'
 import { cargoEvidence } from './cargo.ts'
 import type { Portrait, State } from './model.ts'
 import { tasks } from './logbook.ts'
@@ -7,7 +8,7 @@ export type StationView = { station:number; hidden:string[]; focus?:string }
 export function restoreView(raw:unknown,g:State):StationView|undefined {
   const v=raw as Partial<StationView>|null
   if (!g.storyGrowth || !v || v.station!==g.station || !Array.isArray(v.hidden) ||
-      v.hidden.length>16 || !v.hidden.every(t=>typeof t==='string' && /^[a-z][01]$/.test(t))) return
+      v.hidden.length>16 || !v.hidden.every(t=>typeof t==='string' && /^[a-z][01]{1,5}$/.test(t))) return
   return {station:g.station,hidden:v.hidden,focus:typeof v.focus==='string' && /^[a-z]$/.test(v.focus)?v.focus:undefined}
 }
 const stories:Record<string,[string,Portrait,string]> = {
@@ -26,14 +27,20 @@ const stories:Record<string,[string,Portrait,string]> = {
 }
 export function stationScenes(g:State,view?:StationView) {
   const list=g.storyGrowth ? tasks(g) : []
-  const groups=list.filter(t=>t.key!=='j').map(t=>{
+  const groups=list.filter(t=>letter(t.key)==='A').map(t=>{
     const key=t.key
-    const rows=key==='i'?list.filter(r=>r.key==='i'||r.key==='j'):[t]
+    const rows=g.stationChoices?list.filter(r=>r.group===key).sort((a,b)=>letter(a.key).localeCompare(letter(b.key))):key==='i'?list.filter(r=>r.key==='i'||r.key==='j'):[t]
     // Re-offer when a previously unaffordable choice becomes usable,
     // or the cargo handoff gains documentary evidence.
-    const variant=key==='h'?cargoEvidence(g):rows.every(r=>r.cost<=(g.stamina??0))
-    const [title,face,body]=stories[key]??['沿途交谈','self',t.label]
-    return {key,rows,title,face,body,token:key+Number(variant)}
+    const variant=key==='h'?cargoEvidence(g):rows.every(r=>!locked(g,r))
+    const [title,face,intro]=stories[key]??['沿途交谈','self',t.label]
+    const body=g.stationChoices && key==='m' && g.flags.includes('local:fB')
+      ? '后船跟我对过同一盏灯。'+intro
+      : g.stationChoices && key==='n' && g.flags.includes('local:mB')
+      ? '副镜已经还了，手里还留着九十秒的读数。'+intro
+      : intro
+    const availability=rows.map(r=>Number(!locked(g,r))).join('')
+    return {key,rows,title,face,body,token:key+Number(variant)+(g.stationChoices?availability:'')}
   })
   const cursor=view?.station===g.station?view:undefined
   const active=groups.find(g=>g.key===cursor?.focus)??groups.find(g=>!cursor?.hidden.includes(g.token))

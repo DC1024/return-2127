@@ -79,6 +79,7 @@ export type State = {
   feedbackPreview?: boolean
   icePreview?: boolean
   originalStory?: boolean
+  stationChoices?: true
   storyGrowth?: boolean
   plan?: import('./logbook.ts').Plan
   simulation?: import('./simulation.ts').Simulation

@@ -1,3 +1,4 @@
+import { letter, locked, localNotes } from './stationChoices.ts'
 import { stationScenes } from './stationScenes.ts'
 import { resultHTML } from './result.ts'
 import { announce, clearAwards, earthLight } from './awardNotice.ts'
@@ -345,6 +346,14 @@ const intro = [
 const station=()=>stationScenes(s,data.stationView)
 function taskButton(t:ReturnType<typeof tasks>[number],g:State) {
   const short=t.cost>energy(g)
+  if (g.stationChoices) {
+    const k=letter(t.key)
+    const fee=t.credit?'信用点 −'+t.credit:t.cost?'体力 −'+t.cost:''
+    const blocked=locked(g,t)
+    return '<button class="choice'+(k==='D'?' special':'')+'" data-task="'+t.key+'" data-local="'+k+'" '+(blocked?'disabled':'')+
+      '><b>'+k+'</b><span class="action-text">'+t.label+'</span>'+
+      (fee?'<small class="changes"><em class="cost">'+fee+'</em>'+(blocked?'<em class="cost">'+(short?'体力不足':'信用点不足')+'</em>':'')+'</small>':'')+nextIcon+'</button>'
+  }
   return '<button class="secondary conversation" data-task="'+t.key+'" '+
     (short?'disabled':'')+'>'+t.label+(short?' · 体力不足，需 '+t.cost+' 点，当前 '+energy(g)+' 点':
     t.cost?' · 体力 −'+t.cost:'')+'</button>'
@@ -358,7 +367,7 @@ function showStation(prev:string) {
   const controls=active.rows.map(t=>taskButton(t,s)).join('')+
     (groups.length>1?btn('next-work','换一件事 · '+next.title):'')+
     btn('defer-work',pump && s.id==='EXL-04' && s.station===3?'暂不试机，先去接驳口。仍可跟船。':'按原航程继续')
-  scene(port(s)?'dock':'night',active.face,active.title,places[s.station]+(pump?' · 修理坞':' · 途中停留'),
+  scene(port(s)?'dock':'night',active.face,active.title,places[s.station]+(pump?' · 修理坞':' · 途中停留')+(s.stationChoices?' · 选一项':''),
     active.body,'<div class="workshop">'+controls+'</div>',prev,true)
   return true
 }
@@ -624,6 +633,7 @@ function renderCard() {
     set('content', report(s, balance(data), rollLine, difficultyNames[s.difficulty]) +
       '<div class="epilogue"><h2>' + book[s.id].title + '</h2>' +
       '<p id="story">' + (prev ? prev + '\n' : '') + body + '</p>' +
+      (localNotes(s).length?'<h3>沿途留下的事</h3><p>'+localNotes(s).join('<br>')+'</p>':'')+
       (s.plan && !s.storyGrowth ? '<p>返航日志 · '+status(s)+'</p>' : '') +
       (data.awards?.length ? '<p>本局解锁 · ' + data.awards.map(i=>achievements[i][0]).join('、') + '</p>' : '') +
       '<div class="actions">' + btn('awards', '成就') + btn('review', '航行日志') + btn('training', '专长') +
@@ -773,8 +783,7 @@ function log(g: State, review = false) {
         '　' +
         h.title +
         '</b><p>' +
-        h.key +
-        '　' +
+        (g.stationChoices && h.id==='LOG'?'':h.key+'　') +
         h.action +
         '<br>' +
         resultHTML(h.result.replace(rollLine, (_, die, dc, outcome, check) => '掷出 ' + die + (check ? ' · ' + check : '') + '　需要 ≥' + dc + '　' + outcome + '。'), h.cause) +
@@ -971,7 +980,7 @@ function settings() {
       '<li>部分港口能恢复体力。有休息选项时，可以放弃机会换取体力。撤离不会恢复体力。</li>' +
       '<li>行动前看好成功率和代价，失败也可能有消耗。</li>' +
       '<li>新航程中，完成货物交接或修理救援可获得技能点。</li></ul>' +
-      '<h3>回放记录</h3><p class="voyage-meta">版本 '+version+'-r5'+(rulesVersion(s)===version?'':' · 本局沿用 v'+rulesVersion(s))+
+      '<h3>回放记录</h3><p class="voyage-meta">版本 '+version+(rulesVersion(s)===version?'':' · 本局沿用 v'+rulesVersion(s))+
       '<br>种子 '+s.seed+'</p></div><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2 或 v0.3 复盘码"><div class="actions">' +
       btn('watch', '读取复盘码') +
       (data.last ? btn('last', '上局记录') : '') +
@@ -1097,7 +1106,7 @@ document.addEventListener('click', (e) => {
     const prior=s
     const reading=pastBanner()
     const key=button.dataset.task
-    if (s.storyGrowth && !station().active?.rows.some(t=>t.key===key && t.cost<=energy(s))) return
+    if (s.storyGrowth && !station().active?.rows.some(t=>t.key===key && !locked(s,t))) return
     button.disabled=true
     s=step(s,key)
     if (data.stationView) delete data.stationView.focus
@@ -1332,7 +1341,13 @@ document.addEventListener('keydown', (e) => {
   )
     {
       if (e.isTrusted && !data.mute && !rolling) unlock()
-      choose(e.key.toUpperCase())
+      const k=e.key.toUpperCase()
+      if (s.stationChoices && station().active && !rolling && !data.intro && dreamFrame<0) {
+        e.preventDefault()
+        $('content').querySelector<HTMLButtonElement>('[data-local="'+k+'"]')?.click()
+        return
+      }
+      choose(k)
     }
 })
 menu()

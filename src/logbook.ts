@@ -1,3 +1,4 @@
+import { variants, locked, letter, choices, groupKey } from './stationChoices.ts'
 import { conversations } from './conversations.ts'
 import { has, port, reachable } from './model.ts'
 import type { State } from './model.ts'
@@ -49,11 +50,11 @@ export function status(s:State) {
   return jobs[+id][1] + ' · ' + progress
 }
 
-export type Task = { key:string; label:string; result:string; flags:string[]; cost:number; switchShip?:boolean }
+export type Task = { group?:string; credit?:number; key:string; label:string; result:string; flags:string[]; cost:number; switchShip?:boolean }
 export function tasks(s:State) {
   const list: Task[] = []
   if (!s.plan || !s.station || s.end || !s.fuel || s.station > 7) return list
-  if (s.storyGrowth) return conversations(s)
+  if (s.storyGrowth) return s.stationChoices?variants(s,conversations(s)):conversations(s)
   const h = (name:string)=>has(s,name)
   const add = (key:string,label:string,result:string,flags:string[],cost=0,switchShip=false) => {
     if (!h(flags[0])) list.push({key,label,result,flags,cost,switchShip})
@@ -114,9 +115,9 @@ export function tasks(s:State) {
 
 export function perform(s:State,key:string):State {
   const a = tasks(s).find(t=>t.key===key)
-  if (!a || (s.stamina??0)<a.cost) throw Error('当前不能办理')
+  if (!a || locked(s,a)) throw Error('当前不能办理')
   const next: State = {...s, flags:[...new Set([...s.flags,...a.flags])],sequence:s.sequence+key,
-    stamina:s.stamina!-a.cost, fuel:s.fuel+Number(key==='l'||key==='r'), recap:a.result,history:[...s.history]}
+    stamina:s.stamina!-a.cost, credits:s.credits-(a.credit??0), fuel:s.fuel+Number(key==='l'||key==='r'), recap:a.result,history:[...s.history]}
   if (a.switchShip) {
     next.route='rim'
     next.contacts=[...new Set([...s.contacts,next.route])]
@@ -124,8 +125,8 @@ export function perform(s:State,key:string):State {
     next.flags=next.flags.filter(f=>!['heavy','crowded'].includes(f))
     next.overload=0
   }
-  next.history.push({id:'LOG',key,side:true,title:s.storyGrowth?'沿途交谈':'返航日志',station:s.station,route:next.route,
-    action:a.label,result:a.result,fuel:next.fuel,credits:next.credits,stamina:next.stamina,cause:''})
+  next.history.push({id:'LOG',key,side:true,title:s.stationChoices?'站内 · '+choices[a.group??groupKey(key)].title:s.storyGrowth?'沿途交谈':'返航日志',station:s.station,route:next.route,
+    action:s.stationChoices?letter(key)+' · '+a.label:a.label,result:a.result,fuel:next.fuel,credits:next.credits,stamina:next.stamina,cause:''})
   return next
 }
 

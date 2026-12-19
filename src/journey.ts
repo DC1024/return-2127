@@ -13,7 +13,8 @@ import { attributes, navigationActions, packLoadout, unpackLoadout } from './pro
 import type { Loadout, TrialKey } from './progression.ts'
 export { awaitingDeparture, boarded, firstLeg } from './rules.ts'
 
-export const version = '0.3.11'
+export const version = '0.3.12'
+export const stationPreview = '0.3.11'
 export const iceVersion = '0.3.10'
 export const feedbackVersion = '0.3.9'
 export const mobileVersion = '0.3.8'
@@ -25,7 +26,7 @@ export const rimVersion = '0.3.3'
 export const cargoVersion = '0.3.2'
 export const miheVersion = '0.3.1'
 export const previous = '0.3.0'
-export const rulesVersion = (s: State) => s.storyGrowth ? (s.originalStory ? firstStoryVersion : s.mobilePreview ? mobileVersion : s.feedbackPreview ? feedbackVersion : s.icePreview ? iceVersion : version) : s.plan ? manualVersion : s.progression ? (s.fixedNavigationDC ? fixedDCVersion : difficultyVersion) : s.rimArc ? rimVersion : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
+export const rulesVersion = (s: State) => s.storyGrowth ? (s.originalStory ? firstStoryVersion : s.mobilePreview ? mobileVersion : s.feedbackPreview ? feedbackVersion : s.icePreview ? iceVersion : s.stationChoices ? version : stationPreview) : s.plan ? manualVersion : s.progression ? (s.fixedNavigationDC ? fixedDCVersion : difficultyVersion) : s.rimArc ? rimVersion : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
 export function ending(s: State) {
   const body = core.ending(s)
   if (!s.miheArc || s.end !== 'earth') return body
@@ -36,7 +37,7 @@ export const capacity = 6
 export const energy = (s: State) => s.stamina ?? capacity
 export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1, loadout: Loadout = emptyKit(), plan: Plan = initialPlan(), storyGrowth = true): State {
   const validated = parsePlan(packPlan(loadout,plan))
-  return { ...core.fresh(seed, start, mask, difficulty), ...(storyGrowth ? {storyGrowth:true} : {}), miheArc: true, cargoArc: true, rimArc: true, progression: validated.kit, plan: validated.plan, stamina: capacity }
+  return { ...core.fresh(seed, start, mask, difficulty), ...(storyGrowth ? {storyGrowth:true,stationChoices:true as const} : {}), miheArc: true, cargoArc: true, rimArc: true, progression: validated.kit, plan: validated.plan, stamina: capacity }
 }
 export function legAction(s: State, forecast = false): Action {
   const n = s.station + 1
@@ -325,7 +326,7 @@ export function actionFor(s: State, key: string) {
   return key === 'R' ? rest(s) : /^[XYZV]$/.test(key) ? navigationActions(s)[key as TrialKey] : options(s)['ABCD'.indexOf(key)]
 }
 export function step(s: State, key: string) {
-  if (s.plan && /^[a-v024]$/.test(key)) return advanceBook(s,perform(s,key),key)
+  if (s.plan && (/^[a-v024]$/.test(key) || (s.stationChoices && /^:[acdfhimnopsu][BCD]$/.test(key)))) return advanceBook(s,perform(s,key),key)
   const next = resolve(s,key)
   return advanceBook(s,next,key)
 }
@@ -378,14 +379,14 @@ export function code(s: State) {
 }
 export function replay(raw: string): State {
   const text = raw.trim()
-  if (![version, iceVersion, feedbackVersion, mobileVersion, firstStoryVersion, manualVersion, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
+  if (![version, stationPreview, iceVersion, feedbackVersion, mobileVersion, firstStoryVersion, manualVersion, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
   const fields = text.split('/')
-  const story = fields[0] === version || fields[0] === iceVersion || fields[0] === feedbackVersion || fields[0] === mobileVersion || fields[0] === firstStoryVersion
+  const story = fields[0] === version || fields[0] === stationPreview || fields[0] === iceVersion || fields[0] === feedbackVersion || fields[0] === mobileVersion || fields[0] === firstStoryVersion
   const current = story || fields[0] === manualVersion
   const upgraded = current || fields[0] === difficultyVersion || fields[0] === fixedDCVersion
   const moves = fields.at(-1)!
-  if (fields.length !== (upgraded ? 7 : 6) || moves.length > 160 ||
-    !(current ? /^[ABCDRXYZVa-v024-]*$/ : upgraded ? /^[ABCDRXYZV-]*$/ : /^(?:[ABCD-]+(?:~[ABCD-]*)?!)?[ABCDR-]*$/).test(moves))
+  if (fields.length !== (upgraded ? 7 : 6) || moves.length > (fields[0]===version ? 256 : 160) ||
+    !(fields[0]===version ? /^(?:[ABCDRXYZVa-v024-]|:[acdfhimnopsu][BCD])*$/ : current ? /^[ABCDRXYZVa-v024-]*$/ : upgraded ? /^[ABCDRXYZV-]*$/ : /^(?:[ABCD-]+(?:~[ABCD-]*)?!)?[ABCDR-]*$/).test(moves))
     throw Error('复盘格式错误')
   const [prefix, seq] = moves.includes('!') ? moves.split('!') : ['', moves]
   if (current) {
@@ -394,11 +395,12 @@ export function replay(raw: string): State {
     const { kit, plan } = parsePlan(fields[5])
     if (story && (plan.job!=='-' || plan.offers!=='024')) throw Error('剧情航程无需预选委托')
     let state = fresh(seed.seed,seed.start,+fields[3],seed.difficulty,kit,plan,story)
+    if (fields[0]!==version) delete state.stationChoices
     if (fields[0] === firstStoryVersion) state.originalStory=true
     if (fields[0] === iceVersion) state.icePreview=true
     if (fields[0] === feedbackVersion) state.feedbackPreview=true
     if (fields[0] === mobileVersion) state.mobilePreview=true
-    for (const key of moves) state = key==='-' ? depart(state) : step(state,key)
+    for (const key of moves.match(/:..|./g)??[]) state = key==='-' ? depart(state) : step(state,key)
     return state
   }
   const base = ['0.2.2', ...fields.slice(1, 5), prefix].join('/')

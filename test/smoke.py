@@ -89,7 +89,10 @@ def zero_fuel(browser, engine):
                 assert p.evaluate("JSON.parse(localStorage.getItem('return2127.0.2.0')).code").endswith(inputs)
         else:
             key('A' if mode=='paid' else 'B')
-            if p.is_visible('#defer-work'): hit('#defer-work')
+            if p.is_visible('#defer-work'):
+                if mobile: p.wait_for_timeout(550)
+                hit('#defer-work')
+                assert not p.is_visible('#defer-work')
             assert p.inner_text('#fuel b')==('3' if mode=='paid' else '2')
             assert p.inner_text('#money b')==('3' if mode=='paid' else '6')
             assert event() not in ('FAIL-01','SOS')
