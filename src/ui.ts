@@ -721,6 +721,7 @@ function rewards(prior:State) {
     notes.push(s.storyGrowth?'线索更新 · 离港前找周领班交接':'线索更新 · 在返航日志找周领班交接')
   const skill = s.plan ? (has(s,'instrument') && !has(prior,'instrument') ? 'F' :
     has(s,'dispatchBadge') && !has(prior,'dispatchBadge') ? 'W' : '') : gainNavigation(prior,s)
+  if (s.end === 'earth' && has(prior,'navEchoUsed') && !has(prior,'simulation') && !s.simulation) unlockNavigation('E')
   if (skill) {
     const saved=unlockNavigation(skill)
     if (saved.isNew) notes.push('获得 '+gear[skill][0]+' · '+gear[skill][1]+'下次出航可携带。'+(saved.stored?'':'仅本页保存。'))

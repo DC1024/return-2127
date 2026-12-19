@@ -2,17 +2,17 @@ import { has, reachable } from './model.ts'
 import type { Action, State } from './model.ts'
 
 export const attributes = ['技术', '交涉', '耐力'] as const
-export const navigation = { F: '辨频', W: '懂行规' } as const
+export const navigation = { F: '辨频', W: '懂行规', E: '回声记录匣' } as const
 export type NavSkill = keyof typeof navigation
 export type Loadout = { equipped: '' | NavSkill; points: [number, number, number] }
 export type TrialKey = 'X' | 'Y' | 'Z' | 'V'
 export const defaultLoadout = (): Loadout => ({ equipped: '', points: [0, 0, 2] })
 export const packLoadout = (loadout: Loadout) => (loadout.equipped || '0') + loadout.points.join('')
 export function unpackLoadout(value: string): Loadout {
-  if (!/^[0FW][0-2]{3}$/.test(value)) throw Error('航行配置无效')
+  if (!/^[0FWE][0-2]{3}$/.test(value)) throw Error('航行配置无效')
   const points: Loadout['points'] = [Number(value[1]), Number(value[2]), Number(value[3])]
   if (points[0] + points[1] + points[2] !== 2) throw Error('航行属性必须用满两点')
-  const equipped = value[0] === 'F' ? 'F' : value[0] === 'W' ? 'W' : ''
+  const equipped = value[0] === 'F' ? 'F' : value[0] === 'W' ? 'W' : value[0] === 'E' ? 'E' : ''
   return { equipped, points }
 }
 export const formatLoadout = (loadout: Loadout) =>
