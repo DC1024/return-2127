@@ -589,7 +589,7 @@ function renderCard() {
   notice.classList.toggle('station-result',stationResult)
   if (stationResult) {
     notice.innerHTML='<div class="recap">'+recapArrow+'<span></span></div>'
-    notice.querySelector('span')!.textContent=unlockNotice
+    notice.querySelector('span')!.innerHTML=unlockNotice
   } else notice.textContent=unlockNotice
   document.querySelector<HTMLElement>('.scene')!.hidden = !!s.end
   $('content').classList.toggle('finished', !!s.end)
