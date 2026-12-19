@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {
+  actionFor,
   fresh,
   encounter,
   ending,
@@ -49,7 +50,7 @@ for (let d = 0; d < 3; d++) {
       seen.add(s.id)
       const snap = JSON.stringify(s),
         as = options(s)
-      assert([3, 4].includes(as.length))
+      assert((['MIHE-LATE', 'MAIN-DOCK'].includes(s.id) ? [1] : [3, 4]).includes(as.length))
       if (as[3]) assert(as[3].text.endsWith('（' + skills[as[3].skill] + '解锁）'))
       if (s.id === 'SOS') {
         assert.throws(() => depart(s))
@@ -77,10 +78,11 @@ for (let d = 0; d < 3; d++) {
         }
       }
       assert.equal(snap, JSON.stringify(s))
+      if (actionFor(s,'Q')) legal.push('Q')
       assert(legal.length, code(s) + ' ' + s.id)
       rng = (Math.imul(1664525, rng) + 1013904223) >>> 0
       const key = s.id === 'MAIN-01' ? 'ABC'[seed % 3] : legal[Math.floor((rng / 4294967296) * legal.length)]
-      const a = key === 'R' ? rest(s) : as['ABCD'.indexOf(key)]
+      const a = actionFor(s,key)
       const miss = a.dc && d20(s) < a.dc
       const delta = preview(s, miss ? a.miss : a),
         n = step(s, key)

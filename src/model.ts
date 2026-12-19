@@ -71,6 +71,9 @@ export type Card = {
   options: Action[]
 }
 export type State = {
+  nextPreview?: true // Rules 0.3.15 onward
+  miheLateEntry?: true // Rules 0.3.14 onward
+  miheExpansion?: true // Rules 0.3.13 onward
   miheArc?: true // Rules 0.3.1 onward
   cargoArc?: true // Rules 0.3.2 onward
   rimArc?: true // Rules 0.3.3 onward

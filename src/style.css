@@ -370,6 +370,11 @@ dialog .entry .row{flex-wrap:wrap}
 .dispatch h1{margin:.19em 0 .2em;font-size:clamp(32px,6vw,65px);color:#fff3de;letter-spacing:.09em;line-height:1.26;text-shadow:0 3px #151d30}
 .adrift h1{color:#e1f4fa}
 .dispatch p{font-size:clamp(14px,2vw,20px);letter-spacing:.04em}
+.report-cause{padding:12px 5%;border-top:1px solid var(--edge);line-height:1.5;overflow-wrap:anywhere}
+.report-cause h2{margin:0 0 6px;font-size:15px;color:var(--accent)}
+.report-cause p{margin:3px 0;font-size:14px}
+.report-cause p strong{color:var(--accent)}
+.report-cause .cause-pair+.cause-pair{margin-top:8px;padding-top:8px;border-top:1px solid var(--edge)}
 .report dl{margin:0;display:grid;grid-template-columns:repeat(4,1fr);padding:21px 0 18px;text-align:center;line-height:1.25;border-top:1px solid var(--edge)}
 .report dl div+div{border-left:1px solid var(--edge)}
 .report dt,.totals{font-size:14px;color:#c0cbd9;letter-spacing:.05em}
@@ -496,5 +501,9 @@ svg.earth-light{height:48px;width:48px;flex:none;stroke:none}
 .station-skill{white-space:nowrap}
 
 .optional-task{color:#ffda72;font-weight:700}
+.story-skip{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+.story-skip .optional-task{font-size:12px;color:var(--amber)}
+.story-skip button.secondary{white-space:nowrap;margin:0;min-height:38px}
+
 .workshop .choice{row-gap:4px}
 .workshop .station-preview{grid-column:2/4;grid-row:2;justify-content:flex-start;align-items:center;max-width:none;color:var(--muted);font:13px/1.55 system-ui,sans-serif}

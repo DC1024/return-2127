@@ -10,12 +10,12 @@ cases={
  'm':(31,'A-CA-AAAf-AAA-AA'),'n':(31,'A-CA-AAAf-AAA-AAm'),
  'o':(1,'C-AA-cfBBC-iB-RC','F002024--'),'p':(2127001,'C-BC-cfBCA-jCB-mnBBB-'),
  's':(2127001,'A-aBB-ACB-BAA-RCC-C-BB-A')}
-slot='return2127.0.3.12'
+slot='return2127.0.3.15'
 def get(p,name=slot):
     return p.evaluate('k=>JSON.parse(localStorage.getItem(k))',name)
 def load(p,k,mask=0,fixture=None):
     seed,path,*plan=fixture or cases[k]
-    raw=dict(version='0.3.12',code=f'0.3.12/{seed}/0/{mask}/1/{plan[0] if plan else "0000024--"}/{path}',
+    raw=dict(version='0.3.15',code=f'0.3.15/{seed}/0/{mask}/1/{plan[0] if plan else "0000024--"}/{path}',
              owned=mask,started=True,intro=False,mute=True,runId='b'*32)
     p.evaluate("""([slot,data])=>{localStorage.clear();localStorage.setItem(slot,JSON.stringify(data));
         localStorage.setItem('return2127.diceMotion','instant')}""",[slot,raw])
