@@ -460,3 +460,4 @@ svg.earth-light{height:48px;width:48px;flex:none;stroke:none}
 
 .intercept-warning{color:#ff8080;font-weight:700}
 [data-theme=day] .intercept-warning{color:#a31c29}
+#training-notice:not(:empty){position:absolute;inset:0 42px 0 0;display:flex;align-items:center;background:inherit;color:var(--amber);font-size:14px;line-height:1.35;pointer-events:none}

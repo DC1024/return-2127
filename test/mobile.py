@@ -66,11 +66,11 @@ with sync_playwright() as w:
     assert '带出窄缝' in p.inner_text('.work-result')
     assert abs(previous-p.locator('.work-result').bounding_box()['y'])<4,(previous,p.locator('.work-result').bounding_box())
     assert p.inner_text('#energy b')=='0'
-    saved=p.evaluate("localStorage.getItem('return2127.0.3.10')")
+    saved=p.evaluate("localStorage.getItem('return2127.0.3.11')")
     assert json.loads(saved)['code'].endswith('mn'),saved
     p.wait_for_timeout(450)
     p.reload()
-    restored=p.evaluate("localStorage.getItem('return2127.0.3.10')")
+    restored=p.evaluate("localStorage.getItem('return2127.0.3.11')")
     assert restored==saved,(restored,saved)
     p.tap('#resume')
     assert not p.locator('[data-task=n]').count()

@@ -777,9 +777,25 @@ function training(notice = '') {
     Object.entries(a.paid).reverse().map(([id,j])=>'<p>'+jobs[j][1]+' · +1　航次 '+id.slice(0,8)+'</p>').join('')+
     '<div class="actions">'+btn('awards','成就')+btn('back','返回',true)+(canImport(data)?btn('transfer','迁移旧档'):'')+'</div>')
 }
+let trainingTimer=0
+function trainingNotice(message:string) {
+  const notice=$('training-notice')
+  notice.textContent=''
+  requestAnimationFrame(()=>{
+    if (!notice.isConnected) return
+    notice.textContent=message
+    window.clearTimeout(trainingTimer)
+    trainingTimer=window.setTimeout(()=>{ if (notice.textContent===message) notice.textContent='' },4500)
+  })
+}
 function loadoutPanel() {
   modal('新航程配装',outfit(s,draftKit,draftPlan)+
     '<div class="actions">'+btn('nav-save','保存下局配置',true)+btn('back','取消')+'</div>')
+  const notice=document.createElement('span')
+  notice.id='training-notice'
+  notice.setAttribute('role','status')
+  notice.setAttribute('aria-atomic','true')
+  panel.querySelector('.top')!.append(notice)
 }
 function repaintLoadout(selector: string) {
   const top=panel.scrollTop
@@ -1031,8 +1047,19 @@ document.addEventListener('click', (e) => {
   }
   if (button.dataset.navMinus !== undefined || button.dataset.navPlus !== undefined) {
     const attr = Number(button.dataset.navMinus ?? button.dataset.navPlus)
-    if (attr >= 0 && attr < 3 && !button.disabled)
-      draftKit.points[attr] += button.dataset.navMinus !== undefined ? -1 : 1
+    if (!Number.isInteger(attr) || attr<0 || attr>=3 || button.disabled) return
+    const a=account(), level=draftKit.points[attr]
+    if (draftKit.points.some((n,i)=>n<a.levels[i])) {
+      trainingNotice('等级已更新，请刷新后重新配装。')
+      return
+    }
+    if (button.dataset.navPlus !== undefined) {
+      if (level>=3) return
+      const cost=level+1, left=points(a)+tuition(a.levels)-tuition(draftKit.points)
+      if (left<0) return trainingNotice('余额已更新，请减少加点后再保存。')
+      if (left<cost) return trainingNotice('升级需 '+cost+' 技能点，当前 '+left+' 点，还差 '+(cost-left)+' 点。')
+      draftKit.points[attr]++
+    } else if (level>a.levels[attr]) draftKit.points[attr]--
     if (tuition(draftKit.points)<18) draftPlan.review='-'
     repaintLoadout('[data-nav-' + (button.dataset.navMinus !== undefined ? 'minus' : 'plus') + '="' + attr + '"]')
     return
@@ -1099,7 +1126,10 @@ document.addEventListener('click', (e) => {
       loadoutPanel()
       break
     case 'nav-save':
-      if (!affordable(account(),draftKit.points,draftPlan.review)) break
+      if (!affordable(account(),draftKit.points,draftPlan.review)) {
+        trainingNotice('余额或等级已更新，请重新核对配装。')
+        break
+      }
       nextPlan={...draftPlan}
       nextKit = copyKit(draftKit)
       panel.close()

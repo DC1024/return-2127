@@ -77,6 +77,7 @@ export type State = {
   progression?: Loadout // Rules 0.3.4 onward
   mobilePreview?: boolean
   feedbackPreview?: boolean
+  icePreview?: boolean
   originalStory?: boolean
   storyGrowth?: boolean
   plan?: import('./logbook.ts').Plan

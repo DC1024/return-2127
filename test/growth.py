@@ -62,7 +62,7 @@ with sync_playwright() as pw:
     p.click('#loadout')
     info=p.inner_text('#panel')
     assert '已发现 0/2' in info and '旧式辨频仪' not in info and '盖章调度牌' not in info
-    assert p.locator('[data-nav-plus]:disabled').count()==3
+    assert p.locator('[data-nav-plus]:enabled').count()==3
     assert p.locator('[data-job]').count()==0 and not p.locator('[data-nav-preset]').count()
     p.click('#back')
     begin()
@@ -92,7 +92,7 @@ with sync_playwright() as pw:
     ctx.close()
     print('PASS empty profile, difficulty, settlement, two tabs, restored save, loss, automatic reward and permanent upgrade',flush=True)
 
-    for path,gear,mask in [('C-BC-cfBCA-jCB-mnABB-pBC-AR-C-CBC','旧式辨频仪',6),
+    for path,gear,mask in [('C-BC-cfBCA-jCB-mnBBB-pBC-AR-C-CBC','旧式辨频仪',6),
                            ('A-aBB-ACB-BAA-RCC-C-BB-AsC-BA','盖章调度牌',1)]:
         ctx=context()
         p=open_page(ctx)

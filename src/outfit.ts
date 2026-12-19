@@ -43,7 +43,7 @@ export function outfit(s:State,kit:Loadout,plan:Plan) {
     const level=kit.points[i]
     return '<div class="nav-stat"><b>'+name+'</b><button class="secondary" data-nav-minus="'+i+'" aria-label="'+name+
       '减一级" '+(level<=a.levels[i]?'disabled':'')+'>−</button><output>'+level+'</output><button class="secondary" data-nav-plus="'+i+
-      '" aria-label="'+name+'加一级" '+(level===3||left<level+1?'disabled':'')+'>＋</button></div>'
+      '" aria-label="'+name+'加一级" '+(level===3?'disabled':'')+'>＋</button></div>'
   }).join('')
   const review=left>=2 && tuition(kit.points)===18 ? '<h3>临行复训 · 2 点</h3><p>本局首次对应检定额外 +1。</p>'+
     ['-','0','1','2'].map(id=>'<button class="secondary" data-review="'+id+'" aria-pressed="'+(id===plan.review)+'">'+
