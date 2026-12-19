@@ -114,7 +114,9 @@ function theme() {
     : 'M14 10a4 4 0 1 1-8 0 4 4 0 1 1 8 0M10 1v3m0 12v3M1 10h3m12 0h3M3.5 3.5l2 2m9 9 2 2m0-13-2 2m-9 9-2 2'
   set('theme', svg(icon) + '<span>' + mode + '模式</span>')
 }
+const whitePier = (g:State) => g.storyGrowth && g.station===2 && g.route==='rim' && reachable(g,'rim') && g.fuel>0
 function departureChoices(a: Action) {
+  if (whitePier(s)) a={...a,text:'登船，准备离港。'}
   return '<aside class="forecast">' + departureHint(s,a) + '</aside><div id="choices">' + renderAction(a,-1) + '</div>'
 }
 function renderAction(a: Action, i: number | TrialKey) {
@@ -341,6 +343,18 @@ function dialogue(g:State) {
   const last=g.history.at(-1)
   const result=last?.id==='LOG' && !last.arrival ? last : undefined
   const available=tasks(g)
+  if (whitePier(g)) {
+    const reply=(key:string)=>result?.key===key
+      ? '<p class="work-result" role="status">'+result.result+'</p>' : ''
+    const line=(key:string, cue:string, label:string)=>available.some(t=>t.key===key)
+      ? '<p>'+cue+'</p><button class="choice" data-task="'+key+'"><span class="action-text">'+label+'</span>'+nextIcon+'</button>'
+      : reply(key)
+    return '<section class="pier-scene">'+
+      line('c','夏岚蹲在循环泵旁，袖口湿了一截。泵口还在往外渗水。「能帮我扶一下吗？」','过去搭把手。')+
+      line('f',has(g,'fault')?'夏岚擦了擦手，指向窗外。「看，基准灯亮了。趁船还没动，正好对一次零点。」':
+        '白栈港的基准灯扫过驾驶舱。夏岚朝导航仪扬了扬下巴。「这儿的灯最准。」','跟夏岚校准导航零点。')+
+      (awaitingDeparture(g)?'<p>离港铃响了，船员正在收起舷梯。</p>':'')+'</section>'
+  }
   if (!available.length && !result) return ''
   const repair=available.some(t=>t.key==='i') && available.some(t=>t.key==='j')
   const rows=available.map(t=>{
