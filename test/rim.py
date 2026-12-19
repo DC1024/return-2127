@@ -8,7 +8,7 @@ root = Path(__file__).resolve().parents[1]
 version = json.loads((root / 'package.json').read_text())['version']
 url = Path(os.environ.get('HTML', root / 'docs/index.html')).resolve().as_uri()
 cases = [
-    ('keyboard', 'C-BC-BCA-CB-ABB-BC-AR-C-CBC', 'FRT-05', '校准记录', '错引导警告', '有人肯等正确的那一盏'),
+    ('keyboard', 'C-BC-BCA-CB-BBB-BC-AR-C-CBC', 'FRT-05', '二号民用引航码', '错引导警告', '有人肯等正确的那一盏'),
     ('touch', 'C-BB-ACB-AB-CCC-CC-AC-B-CBA', 'FRT-06', '旧零点', '实测潮窗', '够一艘船，也就够了'),
 ]
 with sync_playwright() as pw:
@@ -34,9 +34,10 @@ with sync_playwright() as pw:
                 page.wait_for_timeout(550)
             current = page.get_attribute('#content', 'data-event')
             if current == scene and current not in seen:
-                assert key == 'A'
-                assert prompt in page.inner_text('[data-key=A]')
-                assert not page.is_disabled('[data-key=A]')
+                # Since the ice trial, calibrated A no longer solves FRT-05.
+                assert key == ('B' if scene=='FRT-05' else 'A')
+                assert prompt in page.inner_text('[data-key='+key+']')
+                assert not page.is_disabled('[data-key='+key+']')
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 oil = page.inner_text('#fuel b')
             if current == 'FRT-08' and current not in seen:
