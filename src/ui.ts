@@ -185,7 +185,9 @@ function renderAction(a: Action, i: number | TrialKey) {
     '><b>' +
     key +
     '</b><span class="action-text">' +
-    a.text + (why ? '<small class="reason">'+why+'</small>' : '') +
+    a.text +
+    (key==='R' && (a.stamina ?? 0)>0 ? '<small class="reason">错过这一班，也就错过了由它开启的后续。</small>' : '') +
+    (why ? '<small class="reason">'+why+'</small>' : '') +
     '</span>' +
     (badges ? '<small class="changes">' + badges + '</small>' : '') +
     nextIcon +
@@ -992,7 +994,7 @@ function settings() {
       '<li>部分港口能恢复体力。有休息选项时，可以放弃机会换取体力。撤离不会恢复体力。</li>' +
       '<li>行动前看好成功率和代价，失败也可能有消耗。</li>' +
       '<li>新航程中，完成货物交接或修理救援可获得技能点。</li></ul>' +
-      '<h3>回放记录</h3><p class="voyage-meta">版本 '+version+'-r3'+(rulesVersion(s)===version?'':' · 本局沿用 v'+rulesVersion(s))+
+      '<h3>回放记录</h3><p class="voyage-meta">版本 '+version+'-r4'+(rulesVersion(s)===version?'':' · 本局沿用 v'+rulesVersion(s))+
       '<br>种子 '+s.seed+'</p></div><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2 或 v0.3 复盘码"><div class="actions">' +
       btn('watch', '读取复盘码') +
       (data.last ? btn('last', '上局记录') : '') +
