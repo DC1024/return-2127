@@ -266,7 +266,11 @@ function resourceVisibility() {
 window.addEventListener('scroll',resourceVisibility,{passive:true})
 window.addEventListener('resize',resourceVisibility)
 function hud() {
-  compact.textContent='燃油 '+s.fuel+'　·　体力 '+energy(s)+'　·　信用点 '+s.credits
+  const fuelIcon=svg('M3 17h10M5 17V3h8v14M6 8h6m1 3h2v3q3 3 3-1V7l-3-3')
+  const energyIcon=svg('M11 2 4 11h5l-1 7 8-10h-6z')
+  const creditIcon=svg('M6 2h8l4 4v8l-4 4H6l-4-4V6Zm7 5H8v6h5')
+  set('compact','<span>'+fuelIcon+'燃油 '+s.fuel+'</span><span>'+energyIcon+'体力 '+energy(s)+
+    '</span><span>'+creditIcon+'信用点 '+s.credits+'</span>')
   resourceVisibility()
   $('field').hidden = !s.plan || !!s.storyGrowth || data.intro || dreamFrame>=0 || !!s.end
   if (s.plan && !s.storyGrowth) {
@@ -284,21 +288,21 @@ function hud() {
   $('skills').title = '航迹余额 ' + balance(data) + ' · 查看专长'
   $('skills').setAttribute('aria-label', '航迹与专长，可用航迹 ' + balance(data))
   $('energy').setAttribute('aria-label', '体力 ' + energy(s))
-  set('energy', svg('M9 1h6v3h-2v3h-2v2h6v2h-2v2h-2v2h-2v2H9v2H6v-4h2v-4H3V9h2V7h2V4h2Z') + '体力<b>' + energy(s) + '</b>')
+  set('energy', energyIcon + '体力<b>' + energy(s) + '</b>')
   $('energy').title = '体力 ' + energy(s) + ' / ' + capacity + ' · 低至 2 点可放弃普通事件休息'
   $('energy').classList.toggle('low', energy(s) <= 2)
   $('fuel').classList.toggle('low', s.fuel < 2)
   set(
     'fuel',
-    svg('M3 17h10M5 17V3h8v14M6 8h6m1 3h2v3q3 3 3-1V7l-3-3') +
-      '燃料<b>' +
+    fuelIcon +
+      '燃油<b>' +
       s.fuel +
       '</b><div class="tank">' +
       Array.from({ length: 8 }, (_, i) => '<i class="' + (i < s.fuel ? 'on' : '') + '"></i>').join('') +
       '</div>',
   )
-  set('money', svg('M6 2h8l4 4v8l-4 4H6l-4-4V6Zm7 5H8v6h5') + '信用点<b>' + s.credits + '</b>')
-  $('fuel').setAttribute('aria-label', '燃料 ' + s.fuel)
+  set('money', creditIcon + '信用点<b>' + s.credits + '</b>')
+  $('fuel').setAttribute('aria-label', '燃油 ' + s.fuel)
   $('money').setAttribute('aria-label', '信用点 ' + s.credits)
   const shuttle = s.miheArc && s.route === 'res' && !done(s, 'EXL-01')
   const independent = s.miheArc && !s.route && done(s, 'EXL-07') && !done(s, 'CAR-08') && !done(s, 'FRT-08')

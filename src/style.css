@@ -278,8 +278,6 @@ dialog .entry .row{flex-wrap:wrap}
 @media(max-width:440px){.stat svg{display:none}nav button svg{display:none}nav button{min-width:44px;justify-content:center}}
 @media(max-width:370px){header nav{gap:3px}.stat{gap:2px}.stat b{font-size:15px}#skills{padding:0 4px}}
 
-#energy svg{display:block;fill:currentColor;stroke:none;shape-rendering:crispEdges;flex:none}
-@media(max-width:440px){#energy svg{width:14px;height:14px}}
 
 .rolling,.verdict{display:flex;align-items:center;gap:16px;color:var(--cyan)}
 .rolling{min-height:190px;justify-content:center;flex-direction:column}
@@ -470,3 +468,14 @@ svg.earth-light{height:48px;width:48px;flex:none;stroke:none}
 .scene.folded{display:none}
 #banner-back{min-height:44px;margin:6px auto 0;display:block;border:none;background:transparent;color:var(--cyan)}
 #banner-back[hidden]{display:none}
+@media(max-width:760px),(max-height:500px){
+ #compact:not([hidden]){display:flex;justify-content:space-evenly;align-items:center;gap:4px;font-size:15px}
+ #compact span{display:flex;align-items:center;gap:4px;white-space:nowrap}
+ .stat svg,#compact svg{flex:none;display:block;width:17px;height:17px}
+}
+@media(max-width:440px){
+ header nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+ header nav .stat{justify-content:center;gap:4px;font-size:14px}
+ header nav .stat b{font-size:16px}
+ #skills{grid-column:1/3}
+}
