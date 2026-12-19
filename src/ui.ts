@@ -378,6 +378,7 @@ let readingMode=false
 let intent=0, finger=0
 function resetReading() {
   readingMode=false
+  $('content').classList.remove('reading-end')
   intent=0
   restoreBanner.hidden=true
   banner.classList.remove('folded')
@@ -418,7 +419,10 @@ function pastBanner() {
 function positionCard(reading:boolean) {
   intent=0
   const content=$('content')
-  const offset=48+($('award-notice').hidden || s.end ? 0 : 82)
+  // The ending has no panorama. Reserve space inside the card so that
+  // alignment scrolls both header rows away before the compact bar appears.
+  content.classList.toggle('reading-end',reading && !!s.end)
+  const offset=s.end ? 0 : 48+($('award-notice').hidden ? 0 : 82)
   const short=reading && !s.end && content.offsetHeight<innerHeight-offset
   banner.classList.toggle('folded',short)
   restoreBanner.hidden=!short

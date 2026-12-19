@@ -484,3 +484,4 @@ svg.earth-light{height:48px;width:48px;flex:none;stroke:none}
 .pier-scene .choice>*{grid-area:auto}
 .pier-scene .work-result{color:var(--cyan)}
 .nav-stat [data-nav-plus]:disabled{padding-inline:0;font-size:14px}
+#content.finished.reading-end{padding-top:calc(48px + env(safe-area-inset-top))}

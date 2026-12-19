@@ -66,4 +66,20 @@ with sync_playwright() as w:
    assert not p.locator('.pier-scene').count()
    p.close()
   print('PASS reading, compact icons, settings, restore and pier',width)
+  p=game('A-CB-AAC-BC-BCC--RB-C','0.3.1',2,width)
+  p.wait_for_timeout(500)
+  swipe(p)
+  for key in ['C','-','A','A']:
+   p.tap('#depart' if key=='-' else '[data-key='+key+']')
+   p.wait_for_timeout(600)
+   if key=='C': assert p.is_visible('#banner-back')
+  assert p.is_visible('.report') and p.is_visible('#compact')
+  assert p.evaluate("""()=>{
+    const bar=document.querySelector('#compact').getBoundingClientRect()
+    const notice=document.querySelector('#award-notice').getBoundingClientRect()
+    return notice.top>=bar.bottom && document.querySelector('.report h1').getBoundingClientRect().top>notice.bottom
+  }""")
+  p.locator('#award-notice strong',has_text='逆风返航').wait_for(timeout=7500)
+  p.close()
+  print('PASS reading through queued ending awards',width)
  b.close()
