@@ -59,10 +59,11 @@ for (let d = 0; d < 3; d++) {
           paths.stranded ??= code(s)
         }
       }
-      if (rest(s)) as.push(rest(s))
+      const pause = rest(s)
+      if (pause) as.push(pause)
       const legal = []
       for (const [i, a] of as.entries()) {
-        const k = a.text.startsWith('放弃这次机会') ? 'R' : 'ABCD'[i]
+        const k = a === pause ? 'R' : 'ABCD'[i]
         const delta = preview(s, a)
         if (!delta) continue
         legal.push(k)
@@ -89,7 +90,7 @@ for (let d = 0; d < 3; d++) {
       )
       assert(n.stamina >= 0 && n.stamina <= 6)
       if (key === 'R') {
-        assert(n.stamina > s.stamina)
+        assert.equal(n.stamina - s.stamina, a.stamina ?? 0)
         tags.add('rest')
       }
       if (a.dc) {

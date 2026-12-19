@@ -76,6 +76,7 @@ export type State = {
   rimArc?: true // Rules 0.3.3 onward
   progression?: Loadout // Rules 0.3.4 onward
   mobilePreview?: boolean
+  feedbackPreview?: boolean
   originalStory?: boolean
   storyGrowth?: boolean
   plan?: import('./logbook.ts').Plan

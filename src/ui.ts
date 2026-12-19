@@ -159,7 +159,7 @@ function renderAction(a: Action, i: number | TrialKey) {
             : '',
         'chance',
       ) +
-      (key === 'R' ? mark('跳过本回合', 'chance') : '') +
+      (key === 'R' ? mark(a.stamina ? '跳过本回合' : '撤离并结束本回合', 'chance') : '') +
       item('体力', delta.stamina) +
       (i === -1 ? '' : item(fail && delta.fuel !== fail.fuel ? '成功燃料' : '燃料', delta.fuel)) +
       item(fail && delta.credits !== fail.credits ? '成功信用点' : '信用点', delta.credits) +
