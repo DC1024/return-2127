@@ -152,3 +152,6 @@ export const payable = (s: State) =>
     return ['labor', 'loan', 'quota'].includes(k) && n >= 2 && n <= 4
   })
 export const dream = (s: State) => (Math.imul(s.seed ^ 0x25a1, 2654435761) >>> 0) % 64 === 0
+
+export const signalTrial = (s: State) => s.storyGrowth && !s.originalStory && !s.mobilePreview &&
+  !s.feedbackPreview && (s.id === 'FRT-03' || s.id === 'FRT-05')

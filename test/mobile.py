@@ -109,4 +109,43 @@ with sync_playwright() as w:
  assert not p.evaluate("localStorage.getItem('return2127.achievement.0')")
  p.close()
  print('PASS read-only achievement replay',flush=True)
+
+ for width in [320,393]:
+  def pilot(code):
+   page=b.new_page(is_mobile=True,has_touch=True,viewport={'width':width,'height':690},offline=True,reduced_motion='reduce')
+   page.set_default_timeout(4000)
+   v=code.split('/')[0]
+   data=dict(version=v,code=code,owned=0,started=True,intro=False,mute=True,runId='a'*32)
+   page.add_init_script("if(!localStorage.length)localStorage.setItem('return2127."+v+"',JSON.stringify("+json.dumps(data)+"))")
+   page.goto((Path(__file__).resolve().parents[1]/'docs/index.html').as_uri())
+   page.tap('#resume')
+   assert page.get_attribute('#content','data-event')=='FRT-03'
+   return page
+  for v,energy in [('0.3.9','5'),('0.3.10','2')]:
+   p=pilot(v+'/81/0/0/1/0200024--/B-BBBC-BAcRf-hiCCB-')
+   assert ('撤离' in p.inner_text('[data-key=R]'))==(energy=='2')
+   p.tap('[data-key=R]')
+   assert p.inner_text('#energy b')==energy
+   assert p.get_attribute('#content','data-event')=='RES-05'
+   p.close()
+  p=pilot('0.3.10/18/0/0/2/0300024--/B-BBBC-dACBf-iABA-mABA')
+  assert '断供' in p.inner_text('[data-key=R]')
+  p.tap('[data-key=R]')
+  p.tap('#depart')
+  assert p.get_attribute('#content','data-event')=='SOS'
+  p.close()
+  p=pilot('0.3.10/1/0/0/1/F002024--/C-AA-cfBBC-iB-')
+  assert '叠在一起' in p.inner_text('#content')
+  p.tap('[data-key=R]')
+  assert '电流声' in p.inner_text('#content') and '休息' in p.inner_text('[data-key=R]')
+  assert not p.locator('[data-task=o]').count()
+  p.tap('[data-key=B]')
+  p.wait_for_selector('[data-event=FRT-04]')
+  assert '辨伪记录' in p.inner_text('body')
+  p.tap('[data-key=C]')
+  p.tap('#depart')
+  p.tap('[data-task=p]')
+  assert '辨频仪' in p.inner_text('body')
+  p.close()
+  print('PASS ice signals',width)
  b.close()

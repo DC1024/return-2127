@@ -6,7 +6,7 @@ import { mihe, landfall } from './mihe.ts'
 import { rimStory, rimLandfall } from './rim.ts'
 import * as core from './rules.ts'
 import { card } from './events.ts'
-import { has, port, learned, skills, shipment, payable } from './model.ts'
+import { signalTrial, reachable, has, port, learned, skills, shipment, payable } from './model.ts'
 import type { Action, State, Difficulty } from './model.ts'
 import { d20, navigationD20, supplied } from './chance.ts'
 import { attributes, navigationActions, packLoadout, unpackLoadout } from './progression.ts'
@@ -234,7 +234,34 @@ export function encounter(s: State) {
       if (a.miss) Object.assign(a.miss, { text: a.text, stamina: a.stamina })
       return a
     })
-  if (s.rimArc) rimStory(s, c)
+  if (signalTrial(s)) {
+    const ice = id === 'FRT-03'
+    const labels = ice ? ['沿满格信号靠泊。','循低频钟接近。','沿冰环外缘绕开。']
+      : ['跟一号警告信号走。','循二号民用引航码走。','稳住船体，记录三号波形。']
+    labels.forEach((text,i) => {
+      const action = ops[i]
+      action.text = text
+      if (action.miss) action.miss.text = text
+    })
+    if (has(s,'calibrated') && reachable(s,'rim')) {
+      // RES-07 also sets calibrated, but only the receiver test records samples.
+      const samples = s.history.some(h => h.id === 'FRT-02' && h.key === 'B' && !h.side)
+      if (samples) c.body += ice
+        ? '\n我把两段录音叠在一起。A 每次都在第三秒响一声杂音，分毫不差。B 的钟声忽高忽低，像在随船靠近。'
+        : '\n一号信号连停顿里的电流声都一模一样。二号在杂讯里断了两次，但那段引航节奏没变。'
+      if (!has(s,'rimSignalVerified')) {
+        if (samples) for (const outcome of [ops[1],ops[1].miss]) if (outcome) {
+          outcome.flags = [...(outcome.flags ?? []),'rimSignalVerified']
+          outcome.result += '我把两段信号的差异记进了辨伪记录。'
+        }
+        // Only preserve the old crew-only exit if R is unavailable and
+        // the deterministic C choice risks exhausting the next leg.
+        const fuel = s.fuel + (ops[2].fuel ?? 0)
+        if (s.route === 'rim' && !rest(s) && (fuel <= 0 || fuel + (legAction({...s,fuel},true).fuel ?? 0) <= 0))
+          c.options[0] = {text:'保持航向，放弃接近。',result:'我保持航向，没有靠近信号源，也没做辨伪记录。'}
+      }
+    }
+  } else if (s.rimArc) rimStory(s, c)
   return c
 }
 export function options(s: State) {

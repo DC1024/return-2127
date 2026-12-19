@@ -1,3 +1,4 @@
+import { signalTrial } from './model.ts'
 import { book } from './text.ts'
 import {
   levels,
@@ -635,7 +636,7 @@ export function card(s: State, historical = false): Card {
   if (id === 'EXL-05' && h('shuttle')) add('弥禾低头核对艇号。「先前那艘穿梭艇的乘客已经报了平安。」')
   if (id === 'CAR-05' && h('tech')) add('上回让过铺位的技师调好了辅助泵，手工加固能省一格油。')
   if (id === 'CAR-05' && h('tech')) opt[2].fuel = Math.min(0, (opt[2].fuel || 0) + 1)
-  if (id === 'FRT-03' && h('calibrated')) add('校准过的仪表显示，A 的信号强度完全没有随距离改变。')
+  if (!signalTrial(s) && id === 'FRT-03' && h('calibrated')) add('校准过的仪表显示，A 的信号强度完全没有随距离改变。')
   if (id === 'FRT-06' && h('wreck')) {
     add('货柜黑匣子里那次急转也发生在南侧。')
     if (note || h('survey')) {

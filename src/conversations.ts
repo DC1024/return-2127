@@ -1,4 +1,4 @@
-import { has, reachable } from './model.ts'
+import { has, reachable, signalTrial } from './model.ts'
 import type { State } from './model.ts'
 import { cargoEvidence } from './cargo.ts'
 import type { Task } from './logbook.ts'
@@ -35,8 +35,9 @@ export function conversations(s:State) {
   }
   if (n===4) {
     if (h('zeroed')) add('m','按校准零点实测冰环潮窗。','我记下北侧能过船的九十秒。现在可以亲自领航。',['measured'])
-    if (h('measured')) add('n','按实测窗口领航穿过盲区。','我赶在阴影收拢前把船带出窄缝。',['crossed'],1)
-    if (rim && h('calibrated')) add('o','和夏岚比对底噪，辨认冰环假引导。','两次底噪完全重合，满格信号只是录音。夏岚让我到赤苔坞找她。',['rimSignalVerified'])
+    if (h('measured') && signalTrial(s)) add('n','完成实测领航考核。','我按实测窗口把船带出窄缝，通过领航考核。接下来仍须选择信号。',['crossed'],1)
+    else if (h('measured')) add('n','按实测窗口领航穿过盲区。','我赶在阴影收拢前把船带出窄缝。',['crossed'],1)
+    if (!signalTrial(s) && rim && h('calibrated')) add('o','和夏岚比对底噪，辨认冰环假引导。','两次底噪完全重合，满格信号只是录音。夏岚让我到赤苔坞找她。',['rimSignalVerified'])
   }
   if (n===5 && h('rimSignalVerified') && reachable(s,'rim'))
     add('p','到中继坞找夏岚交接。','夏岚把旧式辨频仪交给我。「下次遇到求救信号，用它校验回波。」',['instrument'])
