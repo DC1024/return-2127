@@ -451,12 +451,10 @@ svg.earth-light{height:48px;width:48px;flex:none;stroke:none}
  @keyframes light-on{from{opacity:0;transform:translateY(6px)}}
 }
 #award-notice:not([hidden]){position:fixed;z-index:9;left:50%;transform:translateX(-50%);width:min(94%,420px);margin:0;pointer-events:none;box-shadow:inset 3px 0 #f9ae63,0 4px 16px #0005}
-#content.reading{min-height:100dvh}
 .station-work .work-result{margin:.55em 0;line-height:1.55;padding:.65em .9em;border-left:3px solid var(--cyan)}
 .work-flash{display:inline-block;color:var(--amber);margin-right:.6em;animation:work-confirm .9s forwards}
 @keyframes work-confirm{65%{opacity:1}to{opacity:0}}
 #award-notice:not([hidden]) ~ article:has(.finished) .report{padding-top:82px}
-#award-notice:not([hidden]) ~ article .reading .report{padding-top:0}
 
 .intercept-warning{color:#ff8080;font-weight:700}
 [data-theme=day] .intercept-warning{color:#a31c29}
@@ -469,3 +467,6 @@ svg.earth-light{height:48px;width:48px;flex:none;stroke:none}
 .voyage-actions button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding-inline:6px}
 .voyage-settings .dice-setting{flex-wrap:wrap}
 .voyage-settings select{max-width:100%}
+.scene.folded{display:none}
+#banner-back{min-height:44px;margin:6px auto 0;display:block;border:none;background:transparent;color:var(--cyan)}
+#banner-back[hidden]{display:none}

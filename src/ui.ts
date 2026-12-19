@@ -207,7 +207,7 @@ let drawn = false
 function menu() {
   clearAwards()
   pendingAwards=[]
-  $('content').classList.remove('reading')
+  resetReading()
   window.clearTimeout(timer)
   onHome = true
   sky(true)
@@ -231,6 +231,7 @@ function menu() {
   $('difficulty').textContent = '难度：' + difficultyNames[nextDifficulty]
 }
 function enter() {
+  resetReading()
   secret('')
   onHome = false
   sky(false)
@@ -351,15 +352,62 @@ function dialogue(g:State) {
 }
 let workIndex=0
 const mobile=matchMedia('(max-width:760px),(max-height:500px)')
+// Only an intentional scroll changes reading mode. Alignment, dice,
+// card height changes and panel focus must not change it.
+const banner=document.querySelector<HTMLElement>('.scene')!
+const restoreBanner=$('banner-back')
+let readingMode=false
+let intent=0, finger=0, lastY=0
+function resetReading() {
+  readingMode=false
+  intent=0
+  restoreBanner.hidden=true
+  banner.classList.remove('folded')
+}
+function scrollIntent(direction:number) {
+  if (panel.open || onHome || !mobile.matches || rolling) return
+  intent=Math.sign(direction)
+  lastY=scrollY
+}
+window.addEventListener('touchstart',e=>{finger=e.touches[0].clientY;intent=0},{passive:true})
+window.addEventListener('touchmove',e=>{
+  const y=e.touches[0].clientY
+  scrollIntent(finger-y)
+  finger=y
+},{passive:true})
+window.addEventListener('wheel',e=>scrollIntent(e.deltaY),{passive:true})
+window.addEventListener('keydown',e=>{
+  if (['ArrowDown','PageDown','End'].includes(e.key)) scrollIntent(1)
+  if (['ArrowUp','PageUp','Home'].includes(e.key)) scrollIntent(-1)
+})
+window.addEventListener('scroll',()=>{
+  if (!intent || panel.open || onHome || !mobile.matches || rolling || s.end) return
+  const edge=banner.getBoundingClientRect().bottom
+  if (intent>0 && scrollY>lastY && !banner.classList.contains('folded') &&
+      edge<=compact.getBoundingClientRect().bottom+8) readingMode=true
+  if (intent<0 && scrollY<lastY && edge>compact.getBoundingClientRect().bottom+28) resetReading()
+  lastY=scrollY
+},{passive:true})
+restoreBanner.onclick=()=>{
+  resetReading()
+  window.scrollTo(0,0)
+  resourceVisibility()
+  $('settings').focus({preventScroll:true})
+}
+mobile.addEventListener('change',()=>{if(!mobile.matches) resetReading()})
 function pastBanner() {
-  return mobile.matches && document.querySelector('.scene')!.getBoundingClientRect().bottom<=Math.max(0,compact.getBoundingClientRect().bottom+8)
+  intent=0
+  return mobile.matches && readingMode
 }
 function positionCard(reading:boolean) {
-  $('content').classList.toggle('reading',reading)
-  if (reading) {
-    const top=$('content').getBoundingClientRect().top + window.scrollY
-    window.scrollTo(0,Math.max(0,top-48-($('award-notice').hidden?0:82)))
-  } else window.scrollTo(0,0)
+  intent=0
+  const content=$('content')
+  const offset=48+($('award-notice').hidden?0:82)
+  const short=reading && !s.end && content.offsetHeight<innerHeight-offset
+  banner.classList.toggle('folded',short)
+  restoreBanner.hidden=!short
+  const top=content.getBoundingClientRect().top + window.scrollY
+  window.scrollTo(0,reading && !short ? Math.max(0,top-offset) : 0)
   resourceVisibility()
 }
 function scene(
@@ -522,6 +570,7 @@ function renderCard() {
     timer = window.setTimeout(() => {
       dreamFrame = dreamFrame === 2 ? -1 : dreamFrame + 1
       show()
+      if (readingMode) positionCard(true)
     }, 5000)
     return
   }
@@ -644,8 +693,8 @@ function choose(key: string) {
     persist()
     document.querySelector('header')!.inert = true
     animateRoll(action.dc, reveal, action.attribute === undefined ? '' : attributes[action.attribute])
-    positionCard(reading)
-    if (innerHeight<500) expose('.rolling')
+    if (!reading) positionCard(false)
+    if (innerHeight<500 && !reading) expose('.rolling')
   } else reveal()
 }
 function modal(title: string, body: string) {
@@ -1024,6 +1073,7 @@ document.addEventListener('click', (e) => {
           result.prepend(flash)
           window.setTimeout(()=>flash.remove(),950)
         }
+        intent=0
         window.scrollBy(0,result.getBoundingClientRect().top-workTop)
         resourceVisibility()
       }
@@ -1162,6 +1212,7 @@ document.addEventListener('click', (e) => {
     case 'wake':
       dreamFrame = -1
       show()
+      if (readingMode) positionCard(true)
       break
     case 'depart':
       if (awaitingDeparture(s) && !panel.open) {
