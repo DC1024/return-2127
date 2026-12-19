@@ -51,10 +51,10 @@ export const firstLeg: Action = {
   result: '系缆松开。穿过碎石带后，我们靠上了环带中转站的栈桥。',
   fuel: -1,
 }
-export function legAction(s: State): Action {
+export function legAction(s: State, forecast = false): Action {
   if (boarded(s)) return firstLeg
   const extra = Number(s.overload > 0 && s.route === 'frt') + Number(has(s, 'tax'))
-  const saved = Number(has(s, 'saving')) + Number(has(s, 'beacon') && s.seed % 3 === 0)
+  const saved = Number(has(s, 'saving')) + Number(!forecast && has(s, 'beacon') && s.seed % 3 === 0)
   const token = shipment(s)
   const pickup = token && (has(s, 'redirect') || (done(s, 'RES-12') && !has(s, 'held'))) ? token : undefined
   const n = s.station + 1
@@ -148,7 +148,7 @@ export function apply(old: State, a: Action, key: string): State {
     }
   } else {
     const id = old.id
-    if (id !== 'SOS') s.count++
+    if (id !== 'SOS' && !a.stay) s.count++
     // The public evacuation shuttle does not give out a private frequency.
     const contact = old.miheArc && id === 'MAIN-01' && a.board === 'res' ? undefined : a.meet || a.board
     if (contact && !s.people.includes(contact)) s.people.push(contact)
@@ -191,6 +191,7 @@ export function apply(old: State, a: Action, key: string): State {
     s.history.push({
       id,
       title: book[id]?.title || '断供接管',
+      ...(a.side ? { side: true as const } : {}),
       key,
       action: a.text,
       result: s.recap,
@@ -204,7 +205,7 @@ export function apply(old: State, a: Action, key: string): State {
   if (delta.ending) {
     s.end = delta.ending === 'MAIN-04' ? 'earth' : 'lost'
     s.id = delta.ending
-  } else if (!boarded(s)) {
+  } else if (!boarded(s) && !a.stay) {
     s.id = schedule(s)
     s.pendingLeg = !s.id
   }

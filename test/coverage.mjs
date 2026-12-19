@@ -13,7 +13,7 @@ import {
 import { has, done, reachable, dream, shipment, payable, getSkills, learned } from '../src/model.ts'
 import { book } from '../src/text.ts'
 import { card } from '../src/events.ts'
-import { migrate, purchase, balance, importOnce } from '../src/save.ts'
+import { migrate, balance, importOnce } from '../src/save.ts'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 mkdirSync('evidence', {recursive:true})
@@ -258,12 +258,11 @@ const previous = migrate(old)
 assert.equal(balance(previous), 1)
 assert.throws(() => importOnce(previous, old))
 const underway = { ...previous, game: step(previous.game, 'B') }
-assert(!purchase(underway, 0))
+assert.throws(()=>importOnce(underway, old))
 assert.equal(balance(underway), 1)
 assert.equal(underway.game.mask, 0)
-assert(purchase(previous, 0) && !purchase(previous, 0))
-assert.equal(previous.game.mask, 1)
-assert.equal(balance(previous), 0)
+assert.equal(previous.game.mask, 0)
+assert.equal(balance(previous), 1)
 const goals = new Set([
   ...expected,
   'crossWin',

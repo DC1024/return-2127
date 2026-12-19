@@ -1,10 +1,12 @@
 """Start at the public entry point, play and reload. No private game hooks."""
-import os, threading, functools, hashlib
+import os, threading, functools, hashlib, json
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-home=Path(__file__).resolve().parents[1]/'docs'
+root=Path(__file__).resolve().parents[1]
+version=json.loads((root/'package.json').read_text())['version']
+home=root/'docs'
 server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHandler,directory=home))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 url=os.getenv('PLAY_URL',f'http://127.0.0.1:{server.server_port}/')
@@ -43,6 +45,9 @@ def zero_fuel(browser, engine):
                 hit('#confirm')
             if p.locator('#skip').count(): hit('#skip')
             for k in inputs:
+                if p.is_visible('#defer-work'):
+                    assert not p.locator('[data-key],#depart').count()
+                    hit('#defer-work')
                 if k=='-': p.click('#depart')
                 else: p.keyboard.press(k.lower())
                 p.locator('.rolling').wait_for(state='detached')
@@ -84,6 +89,10 @@ def zero_fuel(browser, engine):
                 assert p.evaluate("JSON.parse(localStorage.getItem('return2127.0.2.0')).code").endswith(inputs)
         else:
             key('A' if mode=='paid' else 'B')
+            if p.is_visible('#defer-work'):
+                if mobile: p.wait_for_timeout(550)
+                hit('#defer-work')
+                assert not p.is_visible('#defer-work')
             assert p.inner_text('#fuel b')==('3' if mode=='paid' else '2')
             assert p.inner_text('#money b')==('3' if mode=='paid' else '6')
             assert event() not in ('FAIL-01','SOS')
@@ -134,8 +143,12 @@ with sync_playwright() as pw:
                 assert p.locator('header #money + #skills').count()==1
                 money=p.locator('#money').bounding_box()
                 skills=p.locator('#skills').bounding_box()
-                assert money['x']+money['width']<=skills['x']
-                assert abs(money['y']+money['height']/2-skills['y']-skills['height']/2)<2
+                if width<=440:
+                    assert money['y']+money['height']<=skills['y']
+                    assert p.locator('header .stat svg:visible').count()==3
+                else:
+                    assert money['x']+money['width']<=skills['x']
+                    assert abs(money['y']+money['height']/2-skills['y']-skills['height']/2)<2
                 assert p.locator('#status').bounding_box()['y']<p.locator('article').bounding_box()['y']
                 assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
             def status(station,turn):
@@ -179,8 +192,9 @@ with sync_playwright() as pw:
             open_panel('#settings')
             guard()
             if not mobile:
-                p.keyboard.press('Tab')
-                assert p.evaluate("document.activeElement.id=='theme'")
+                for target in ['log','toMenu','awards','manage','loadout-next','theme']:
+                    p.keyboard.press('Tab')
+                    assert p.evaluate("document.activeElement.id")==target,target
                 p.keyboard.press('Space')
             else: hit('#theme')
             assert p.get_attribute('html','data-theme')=='day'
@@ -188,7 +202,7 @@ with sync_playwright() as pw:
             assert p.inner_text('#sound')=='开启声音'
             hit('#log')
             assert p.inner_text('#panel-title')=='航行日志'
-            assert p.input_value('#code').startswith('0.3.2/') and p.input_value('#code').endswith('/B-')
+            assert p.input_value('#code').startswith(version + '/') and p.input_value('#code').endswith('/B-')
             assert p.locator('.entry').count()>=1
             guard()
             escape()
@@ -229,7 +243,7 @@ with sync_playwright() as pw:
                 p.keyboard.press('a')
             target='[data-key=D]' if skill else '[data-key=C]'
             label=p.inner_text(target)
-            assert ('95% · d20 ≥ 2' if skill else '80% · d20 ≥ 5') in label,label
+            assert ('成功率 95%' if skill else '成功率 80%') in label,label
             assert '失败无收益' not in label
             if skill: assert '（航港调度解锁）' in label
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')

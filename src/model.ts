@@ -1,3 +1,5 @@
+import type { Loadout } from './progression.ts'
+
 export const version = '0.2.2'
 export const priorVersion = '0.2.0' // shared by 0.2.0 and 0.2.1
 export const levels = [
@@ -37,6 +39,9 @@ export type Follow = {
   link?: Route
 }
 export type Action = {
+  attribute?: 0 | 1 | 2
+  side?: true | boolean
+  stay?: true | boolean
   stamina?: number
   dc?: number
   miss?: Action
@@ -68,6 +73,17 @@ export type Card = {
 export type State = {
   miheArc?: true // Rules 0.3.1 onward
   cargoArc?: true // Rules 0.3.2 onward
+  rimArc?: true // Rules 0.3.3 onward
+  progression?: Loadout // Rules 0.3.4 onward
+  mobilePreview?: boolean
+  feedbackPreview?: boolean
+  icePreview?: boolean
+  originalStory?: boolean
+  stationChoices?: true
+  storyGrowth?: boolean
+  plan?: import('./logbook.ts').Plan
+  simulation?: import('./simulation.ts').Simulation
+  fixedNavigationDC?: true // Keep v0.3.4 rolls on resumed voyages and replays.
   stamina?: number // absent while decoding v0.2
   upgradedAt?: number
   seed: number
@@ -106,12 +122,13 @@ export type State = {
     fuel: number
     credits: number
     stamina?: number
+    side?: true
     cause: string
   }[]
 }
 export const has = (s: State, f: string) => s.flags.includes(f)
-export const done = (s: State, id: string) => s.history.some((h) => h.id === id)
-export const reached = (s: State, id: string) => s.history.find((h) => h.id === id)?.station ?? -100
+export const done = (s: State, id: string) => s.history.some((h) => !h.side && h.id === id)
+export const reached = (s: State, id: string) => s.history.find((h) => !h.side && h.id === id)?.station ?? -100
 export const reachable = (s: State, r: Route) => s.people.includes(r) && s.contacts.includes(r)
 export const port = (s: State) => [1, 2, 3, 5, 7].includes(s.station)
 export const debtNames: Record<string, string> = {
@@ -137,3 +154,6 @@ export const payable = (s: State) =>
     return ['labor', 'loan', 'quota'].includes(k) && n >= 2 && n <= 4
   })
 export const dream = (s: State) => (Math.imul(s.seed ^ 0x25a1, 2654435761) >>> 0) % 64 === 0
+
+export const signalTrial = (s: State) => s.storyGrowth && !s.originalStory && !s.mobilePreview &&
+  !s.feedbackPreview && (s.id === 'FRT-03' || s.id === 'FRT-05')

@@ -7,7 +7,8 @@ root = Path(__file__).resolve().parents[1]
 proof = root/'evidence'
 proof.mkdir(exist_ok=True)
 url = Path(os.environ.get('HTML', root/'docs/index.html')).resolve().as_uri()
-key = 'return2127.0.3.2'
+current = json.loads((root/'package.json').read_text())['version']
+key = 'return2127.' + current
 def center(p, selector):
     r = p.locator(selector).bounding_box()
     return r['x'] + r['width']/2, r['y'] + r['height']/2
@@ -51,8 +52,8 @@ with sync_playwright() as pw:
     def locked(entry):
         before=raw()
         p.tap(entry)
-        assert p.locator('[data-learn]:disabled').count()==3
-        assert p.inner_text('#balance')=='3'
+        assert not p.locator('[data-learn]').count() and p.locator('.lesson').count()==3
+        assert '已学专长' in p.inner_text('#panel')
         assert '仅可查看' in p.inner_text('#panel')
         p.tap('#close')
         assert raw()==before
@@ -75,12 +76,14 @@ with sync_playwright() as pw:
     p=open_page(dict(code='0.3.2/42/4/0/1/',owned=0,intro=True,started=False,mute=True))
     p.set_viewport_size(dict(width=320,height=568))
     p.tap('#lessons')
-    p.tap('[data-learn="0"]')
-    assert p.inner_text('#balance')=='3'
+    assert not p.locator('[data-learn]').count()
+    assert '已学专长 0/3' in p.inner_text('#panel')
     p.tap('#close')
+    p.tap('#difficulty')
     p.tap('[data-mode="2"]')
+    p.tap('#save-mode')
     p.tap('#begin')
-    assert state()['started'] and state()['code']=='0.3.2/42/4/1/2/'
+    assert state()['started'] and state()['code']==current+'/42/4/0/2/0000024--/'
     locked('#training')
     p.tap('#skip')
     assert p.get_attribute('#content','data-event')=='MAIN-01'
@@ -91,7 +94,9 @@ with sync_playwright() as pw:
     p.tap('#settings')
     locked('#manage')
     p.tap('#home')
+    p.tap('#difficulty')
     p.tap('[data-mode="0"]')
+    p.tap('#save-mode')
     locked('#lessons')
     p.tap('#preferences')
     locked('#manage')
@@ -105,6 +110,8 @@ with sync_playwright() as pw:
     assert p.locator('[data-key]').all_inner_texts()==choices and raw()==original
     p.tap('#settings')
     p.tap('#toMenu')
+    p.locator('#resume:enabled').wait_for(state='visible')
+    assert raw() == original
     p.reload()
     p.tap('#resume')
     assert raw()==original and p.locator('[data-key]').all_inner_texts()==choices
@@ -113,12 +120,14 @@ with sync_playwright() as pw:
     assert '42' in p.inner_text('#panel')
     p.tap('#close')
     p.tap('#home')
+    p.tap('#difficulty')
     p.tap('[data-mode="0"]')
+    p.tap('#save-mode')
     p.tap('#begin')
     p.tap('#confirm')
-    assert state()['code'].endswith('/4/1/0/') and state()['intro']
+    assert state()['code'].endswith('/4/0/0/0000024--/') and state()['intro']
     p.close()
-    print('PASS preflight purchase, lock every entry, cancel, continue, log and confirmed overwrite')
+    print('PASS preflight training, lock every entry, cancel, continue, log and confirmed overwrite')
 
     old='0.3.0/2127001/3/1/1/B-CA'
     p=open_page(dict(code=old,owned=3,intro=False,mute=True),'0.3.0')
@@ -126,7 +135,7 @@ with sync_playwright() as pw:
     assert state()['code']==old and state()['owned']==3
     assert p.get_attribute('#content','data-event')!='intro'
     p.tap('#skills')
-    assert p.locator('[data-learn]:disabled').count()==3
+    assert not p.locator('[data-learn]').count() and p.locator('.lesson').count()==3
     assert '本局已锁定：航港调度。' in p.inner_text('#panel')
     p.close()
     assert not errors,errors

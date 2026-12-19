@@ -27,7 +27,7 @@ export function report(s: State, balance: number, rollLine: RegExp, difficulty: 
     '<div class="dispatch"><div>航程战报　/　2127</div><h1>' + headline +
     '</h1><p>' + places[s.station] + ' · ' + reason + '</p></div></div>' +
     '<dl>' + stat('难度', difficulty) + stat('到访站数', stops.size) +
-    stat('完成事件', s.history.length) + stat('本局航迹', '+' + (s.traces - s.start)) +
+    stat('完成事件', s.history.filter(h => !h.side).length) + stat('本局航迹', '+' + (s.traces - s.start)) +
     '</dl><div class="totals">' + dice + '<span>可用航迹 ' + balance + '</span></div></section>'
 }
 

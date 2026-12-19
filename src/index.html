@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171B29">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
-<title>2127：返航 v0.3.2</title>
+<title>2127：返航 v0.3.12</title>
 <style>/*style*/</style>
 </head>
 <body>
@@ -27,12 +27,8 @@
 <button id="begin">开始游戏</button>
 <button id="resume" disabled>继续游戏</button>
 <div id="checkpoint"></div>
-<div class="nextLevel">
-<div id="difficultyTitle">新航程难度</div>
-<div class="levelSelect" role="group" aria-labelledby="difficultyTitle">
-<button data-mode="0">简单</button><button data-mode="1">普通</button><button data-mode="2">困难</button>
-</div></div>
-<div class="utilities"><button id="lessons">专长</button><button id="preferences">设置</button></div>
+<div class="utilities"><button id="lessons">专长</button><button id="loadout">出航配装</button><button id="difficulty">难度：普通</button><button id="preferences">设置</button></div>
+<button id="simulation" hidden>模拟航程</button>
 <p id="hint"></p>
 </section>
 </main>
@@ -44,11 +40,14 @@
 </button>
 <span id="status" role="status"></span>
 <nav aria-label="航程">
-<div class="stat" id="fuel" title="燃料"></div><div class="stat" id="energy" title="体力"></div><div class="stat" id="money" title="信用点"></div>
+<div class="stat" id="fuel" title="燃油"></div><div class="stat" id="energy" title="体力"></div><div class="stat" id="money" title="信用点"></div>
 <button aria-haspopup="dialog" aria-controls="panel" id="skills" aria-label="航迹与专长"></button><button aria-haspopup="dialog" aria-controls="panel" id="settings"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2 6h7m4 0h5M2 14h3m4 0h9M9 4h4v4H9zM5 12h4v4H5z"/></svg>设置</button>
 </nav>
 </header>
+<div id="compact" hidden></div>
+<div id="award-notice" role="status" aria-atomic="true" hidden></div>
 <article>
+<button id="banner-back" class="secondary" hidden>查看航程 ↑</button>
 <div class="scene">
 <canvas id="art" width="480" height="128" role="img" aria-label="航港栈桥"></canvas>
 <div class="location"><i></i><span id="location"></span></div>
@@ -56,6 +55,9 @@
 <div class="stations" id="stations"></div>
 </div>
 
+<div id="sim-bar" class="feedback" hidden><strong>模拟航程 · 临时</strong><button class="secondary" id="refill">补满燃料与体力</button></div>
+<div id="nav-notice" class="feedback nav-unlocked" role="status" hidden></div>
+<button class="secondary" id="field" hidden>返航日志</button>
 <div id="content" aria-live="polite"></div>
 </article>
 </main>

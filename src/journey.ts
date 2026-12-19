@@ -1,30 +1,47 @@
+import { advanceBook, bonusFor, emptyKit, initialPlan, packPlan, parsePlan, perform } from './logbook.ts'
+import type { Plan } from './logbook.ts'
+import { jointLetter, receiveJoint } from './joint.ts'
 import { cargoLandfall, cargoStory } from './cargo.ts'
 import { mihe, landfall } from './mihe.ts'
+import { rimStory, rimLandfall } from './rim.ts'
 import * as core from './rules.ts'
 import { card } from './events.ts'
-import { has, port, learned, skills, shipment, payable } from './model.ts'
+import { signalTrial, reachable, has, port, learned, skills, shipment, payable } from './model.ts'
 import type { Action, State, Difficulty } from './model.ts'
-import { d20, supplied } from './chance.ts'
+import { d20, navigationD20, supplied } from './chance.ts'
+import { attributes, navigationActions, packLoadout, unpackLoadout } from './progression.ts'
+import type { Loadout, TrialKey } from './progression.ts'
 export { awaitingDeparture, boarded, firstLeg } from './rules.ts'
 
-export const version = '0.3.2'
+export const version = '0.3.12'
+export const stationPreview = '0.3.11'
+export const iceVersion = '0.3.10'
+export const feedbackVersion = '0.3.9'
+export const mobileVersion = '0.3.8'
+export const firstStoryVersion = '0.3.7'
+export const manualVersion = '0.3.6'
+export const difficultyVersion = '0.3.5'
+export const fixedDCVersion = '0.3.4'
+export const rimVersion = '0.3.3'
+export const cargoVersion = '0.3.2'
 export const miheVersion = '0.3.1'
 export const previous = '0.3.0'
-export const rulesVersion = (s: State) => s.cargoArc ? version : s.miheArc ? miheVersion : previous
+export const rulesVersion = (s: State) => s.storyGrowth ? (s.originalStory ? firstStoryVersion : s.mobilePreview ? mobileVersion : s.feedbackPreview ? feedbackVersion : s.icePreview ? iceVersion : s.stationChoices ? version : stationPreview) : s.plan ? manualVersion : s.progression ? (s.fixedNavigationDC ? fixedDCVersion : difficultyVersion) : s.rimArc ? rimVersion : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
 export function ending(s: State) {
   const body = core.ending(s)
   if (!s.miheArc || s.end !== 'earth') return body
-  const memory = [landfall(s), s.cargoArc ? cargoLandfall(s) : ''].filter(Boolean).join('\n')
+  const memory = [landfall(s), jointLetter(s), s.cargoArc ? cargoLandfall(s) : '', s.rimArc ? rimLandfall(s) : ''].filter(Boolean).join('\n')
   return memory ? body.replace('\n2127 年', '\n' + memory + '\n2127 年') : body
 }
 export const capacity = 6
 export const energy = (s: State) => s.stamina ?? capacity
-export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1): State {
-  return { ...core.fresh(seed, start, mask, difficulty), miheArc: true, cargoArc: true, stamina: capacity }
+export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1, loadout: Loadout = emptyKit(), plan: Plan = initialPlan(), storyGrowth = true): State {
+  const validated = parsePlan(packPlan(loadout,plan))
+  return { ...core.fresh(seed, start, mask, difficulty), ...(storyGrowth ? {storyGrowth:true,stationChoices:true as const} : {}), miheArc: true, cargoArc: true, rimArc: true, progression: validated.kit, plan: validated.plan, stamina: capacity }
 }
-export function legAction(s: State): Action {
+export function legAction(s: State, forecast = false): Action {
   const n = s.station + 1
-  return { ...core.legAction(s), stamina: n > 1 && port({ ...s, station: n }) ? 1 : 0 }
+  return { ...core.legAction(s, forecast), stamina: n > 1 && port({ ...s, station: n }) ? 1 : 0 }
 }
 
 // Cost is paid on either outcome. Only success carries the original rewards,
@@ -192,6 +209,10 @@ export function encounter(s: State) {
   }
   if (id === 'EXL-05' && has(s, 'shuttle'))
     c.body += ' 穿梭艇乘客托弥禾留了两枚燃料芯，提醒巡逻风险时可以带走。'
+  if (s.progression && id === 'FRT-04' && has(s, 'navEcho'))
+    c.body += '\n回波记录已存下。抵达转运港时可交给值班员核验。'
+  if (s.progression && id === 'CAR-07' && has(s, 'navTransferTried'))
+    c.body += '\n这班的担保没有办成，窗口仍可办理原有的转运方案。'
   c.options = ops
     .filter((a) => a.skill === undefined || learned(s.mask, a.skill))
     .map((a, i) => {
@@ -215,6 +236,34 @@ export function encounter(s: State) {
       if (a.miss) Object.assign(a.miss, { text: a.text, stamina: a.stamina })
       return a
     })
+  if (signalTrial(s)) {
+    const ice = id === 'FRT-03'
+    const labels = ice ? ['沿满格信号靠泊。','循低频钟接近。','沿冰环外缘绕开。']
+      : ['跟一号警告信号走。','循二号民用引航码走。','稳住船体，记录三号波形。']
+    labels.forEach((text,i) => {
+      const action = ops[i]
+      action.text = text
+      if (action.miss) action.miss.text = text
+    })
+    if (has(s,'calibrated') && reachable(s,'rim')) {
+      // RES-07 also sets calibrated, but only the receiver test records samples.
+      const samples = s.history.some(h => h.id === 'FRT-02' && h.key === 'B' && !h.side)
+      if (samples) c.body += ice
+        ? '\n我把两段录音叠在一起。A 每次都在第三秒响一声杂音，分毫不差。B 的钟声忽高忽低，像在随船靠近。'
+        : '\n一号信号连停顿里的电流声都一模一样。二号在杂讯里断了两次，但那段引航节奏没变。'
+      if (!has(s,'rimSignalVerified')) {
+        if (samples) for (const outcome of [ops[1],ops[1].miss]) if (outcome) {
+          outcome.flags = [...(outcome.flags ?? []),'rimSignalVerified']
+          outcome.result += '我把两段信号的差异记进了辨伪记录。'
+        }
+        // Only preserve the old crew-only exit if R is unavailable and
+        // the deterministic C choice risks exhausting the next leg.
+        const fuel = s.fuel + (ops[2].fuel ?? 0)
+        if (s.route === 'rim' && !rest(s) && (fuel <= 0 || fuel + (legAction({...s,fuel},true).fuel ?? 0) <= 0))
+          c.options[0] = {text:'保持航向，放弃接近。',result:'我保持航向，没有靠近信号源，也没做辨伪记录。'}
+      }
+    }
+  } else if (s.rimArc) rimStory(s, c)
   return c
 }
 export function options(s: State) {
@@ -231,6 +280,19 @@ export function rest(s: State): Action | undefined {
     (s.id === 'FRT-07' && shipment(s))
   )
     return
+  if (s.id === 'FRT-03' && signalTrial(s)) {
+    // Budget only the known leg, even when another encounter might intervene.
+    // Never consult the next draw, beacon roll or future rescue.
+    if (s.fuel + (legAction(s, true).fuel ?? 0) > 0) return {
+      text: '放弃这次靠泊，沿当前航向撤离。不回体，不补给，不核验坐标。',
+      result: '我关掉靠泊请求，沿原航向撤离。没拿到补给，也没查明哪份坐标可信。整班值守，体力未恢复。',
+    }
+    return {
+      text: '放弃靠泊，回舱休息。按当前油量，下一跳可能断供，休息不补油。',
+      stamina: 3,
+      result: '我睡过了这班交接。醒来时，窗口已关闭。',
+    }
+  }
   return {
     text: '放弃这次机会，回舱休息。',
     stamina: 3,
@@ -240,7 +302,7 @@ export function rest(s: State): Action | undefined {
   }
 }
 export function preview(s: State, a: Action) {
-  if (a.blocked) return null
+  if (a.blocked || (a.attribute !== undefined && a.miss && energy(s) + (a.miss.stamina ?? 0) < 0)) return null
   const d = core.preview(s, a)
   const stamina = Math.min(capacity - energy(s), a.stamina ?? 0)
   return !d || energy(s) + stamina < 0 ? null : { ...d, stamina }
@@ -249,24 +311,57 @@ function commit(s: State, a: Action, key: string) {
   const delta = preview(s, a)
   if (!delta) throw Error('行动不可用')
   const next = core.apply(s, a, key)
+  if (s.simulation) next.traces = s.traces
   next.stamina = energy(s) + delta.stamina
   next.history.at(-1)!.stamina = next.stamina
   return next
 }
 export function depart(s: State) {
   if (!core.awaitingDeparture(s) || !s.fuel || s.end) throw Error('不可离港')
-  return commit(s, legAction(s), '-')
+  const arrived = commit(s, legAction(s), '-')
+  if (s.plan) receiveJoint(arrived)
+  return advanceBook(s,arrived,'-')
+}
+export function actionFor(s: State, key: string) {
+  return key === 'R' ? rest(s) : /^[XYZV]$/.test(key) ? navigationActions(s)[key as TrialKey] : options(s)['ABCD'.indexOf(key)]
 }
 export function step(s: State, key: string) {
-  const a = key === 'R' ? rest(s) : options(s)['ABCD'.indexOf(key)]
-  if (!a || key.length !== 1 || !preview(s, a)) throw Error('行动不可用')
+  if (s.plan && (/^[a-v024]$/.test(key) || (s.stationChoices && /^:[acdfhimnopsu][BCD]$/.test(key)))) return advanceBook(s,perform(s,key),key)
+  const next = resolve(s,key)
+  return advanceBook(s,next,key)
+}
+// Recomputed when replaying. Keep presentation data out of saves and the event log.
+export const losses = new WeakMap<State['history'][number], string>()
+function resolve(s:State,key:string) {
+  const a = key.length === 1 && actionFor(s, key)
+  if (!a || !preview(s, a)) throw Error('行动不可用')
   if (!a.dc || !a.miss) return commit(s, a, key)
-  const die = d20(s),
-    ok = die >= a.dc,
-    outcome = ok ? a : a.miss
+  const review = a.attribute !== undefined && s.plan?.review === String(a.attribute) && !has(s,'reviewSpent')
+  const checked = (outcome: Action) => {
+    const next = commit(s,outcome,key)
+    if (review) next.flags.push('reviewSpent')
+    return next
+  }
+  if (s.simulation?.pass) return checked({ ...a, result: '模拟检定通过。' + a.result })
+  const attribute = a.attribute
+  const bonus = attribute === undefined ? 0 : bonusFor(s,attribute)
+  const die = attribute === undefined ? d20(s) : navigationD20(s)
+  const ok = die + bonus >= a.dc
+  const outcome = ok ? a : a.miss
   const result =
-    'd20 掷出 ' + die + ' · 需 ≥ ' + a.dc + ' · ' + (ok ? '成功' : '失败') + '。' + outcome.result
-  return commit(s, { ...outcome, result }, key)
+    'd20 掷出 ' + die + ' · 需 ≥ ' + a.dc + ' · ' + (ok ? '成功' : '失败') +
+    (attribute === undefined ? '' : '〔' + attributes[attribute] + (review ? '·复训' : '') + ' +' + bonus + '＝' + (die + bonus) + '〕') + '。' + outcome.result
+  const next = checked({ ...outcome, result })
+  if (!ok) {
+    const cost = [
+      ['燃料', next.fuel - s.fuel], ['体力', energy(next) - energy(s)],
+      ['信用点', next.credits - s.credits], ['损伤', next.errors - s.errors],
+      ['拦截风险', next.threat - s.threat],
+    ] as const
+    losses.set(next.history.at(-1)!, cost.filter(([,n]) => n)
+      .map(([label,n]) => label + (n > 0 ? ' +' : ' −') + Math.abs(n)).join('、') || '未扣资源')
+  }
+  return next
 }
 
 // The old replay is resolved by the old engine up to !. Preserve its nested
@@ -277,27 +372,46 @@ function upgrade(old: State): State {
   return s
 }
 export function code(s: State) {
+  if (s.simulation) throw Error('模拟航程不生成复盘码')
   const n = s.upgradedAt ?? 0
   const prefix = n ? core.code({ ...s, sequence: s.sequence.slice(0, n) }).split('/')[5] + '!' : ''
-  return [rulesVersion(s), s.seed, s.start, s.mask, s.difficulty, prefix + s.sequence.slice(n)].join('/')
+  return [rulesVersion(s), s.seed, s.start, s.mask, s.difficulty, ...(s.plan ? [packPlan(s.progression!,s.plan)] : s.progression ? [packLoadout(s.progression)] : []), prefix + s.sequence.slice(n)].join('/')
 }
 export function replay(raw: string): State {
   const text = raw.trim()
-  if (![version, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
+  if (![version, stationPreview, iceVersion, feedbackVersion, mobileVersion, firstStoryVersion, manualVersion, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
   const fields = text.split('/')
-  if (
-    fields.length !== 6 ||
-    !/^(?:[ABCD-]+(?:~[ABCD-]*)?!)?[ABCDR-]*$/.test(fields[5]) ||
-    fields[5].length > 160
-  )
+  const story = fields[0] === version || fields[0] === stationPreview || fields[0] === iceVersion || fields[0] === feedbackVersion || fields[0] === mobileVersion || fields[0] === firstStoryVersion
+  const current = story || fields[0] === manualVersion
+  const upgraded = current || fields[0] === difficultyVersion || fields[0] === fixedDCVersion
+  const moves = fields.at(-1)!
+  if (fields.length !== (upgraded ? 7 : 6) || moves.length > (fields[0]===version ? 256 : 160) ||
+    !(fields[0]===version ? /^(?:[ABCDRXYZVa-v024-]|:[acdfhimnopsu][BCD])*$/ : current ? /^[ABCDRXYZVa-v024-]*$/ : upgraded ? /^[ABCDRXYZV-]*$/ : /^(?:[ABCD-]+(?:~[ABCD-]*)?!)?[ABCDR-]*$/).test(moves))
     throw Error('复盘格式错误')
-  const [prefix, seq] = fields[5].includes('!') ? fields[5].split('!') : ['', fields[5]]
+  const [prefix, seq] = moves.includes('!') ? moves.split('!') : ['', moves]
+  if (current) {
+    if (!/^[0-7]$/.test(fields[3])) throw Error('专长记录无效')
+    const seed = core.replay(['0.2.2',fields[1],fields[2],'0',fields[4],''].join('/'))
+    const { kit, plan } = parsePlan(fields[5])
+    if (story && (plan.job!=='-' || plan.offers!=='024')) throw Error('剧情航程无需预选委托')
+    let state = fresh(seed.seed,seed.start,+fields[3],seed.difficulty,kit,plan,story)
+    if (fields[0]!==version) delete state.stationChoices
+    if (fields[0] === firstStoryVersion) state.originalStory=true
+    if (fields[0] === iceVersion) state.icePreview=true
+    if (fields[0] === feedbackVersion) state.feedbackPreview=true
+    if (fields[0] === mobileVersion) state.mobilePreview=true
+    for (const key of moves.match(/:..|./g)??[]) state = key==='-' ? depart(state) : step(state,key)
+    return state
+  }
   const base = ['0.2.2', ...fields.slice(1, 5), prefix].join('/')
   let s = upgrade(core.replay(base))
   if (fields[0] !== previous) {
     if (prefix) throw Error('旧局请使用原版复盘码')
     s.miheArc = true
-    if (fields[0] === version) s.cargoArc = true
+    if (upgraded || fields[0] === rimVersion || fields[0] === cargoVersion) s.cargoArc = true
+    if (upgraded || fields[0] === rimVersion) s.rimArc = true
+    if (upgraded) s.progression = unpackLoadout(fields[5])
+    if (fields[0] === fixedDCVersion) s.fixedNavigationDC = true
   }
   for (const key of seq) s = key === '-' ? depart(s) : step(s, key)
   return s

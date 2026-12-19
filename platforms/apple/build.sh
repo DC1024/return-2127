@@ -22,7 +22,7 @@ import os,plistlib,json,pathlib
 path=pathlib.Path(os.environ['app'])
 info=dict(CFBundleExecutable="Return2127",CFBundleIdentifier="io.github.dc1024.return2127",
           CFBundleName="Return2127",CFBundleDisplayName="2127：返航",CFBundlePackageType="APPL",
-          CFBundleShortVersionString=json.load(open('package.json'))['version'],CFBundleVersion="301",
+          CFBundleShortVersionString=json.load(open('package.json'))['version'],CFBundleVersion="312",
           CFBundleInfoDictionaryVersion="6.0",CFBundleDevelopmentRegion='zh_CN')
 if os.environ['target']=='macos':
     path=path/'Contents'

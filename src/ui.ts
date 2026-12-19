@@ -1,13 +1,25 @@
+import { choices as stationChoices, letter, locked, localNotes } from './stationChoices.ts'
+import { stationScenes } from './stationScenes.ts'
+import { resultHTML } from './result.ts'
+import { announce, clearAwards, earthLight } from './awardNotice.ts'
+import { records, reason } from './evidence.ts'
+import { departureHint, failureHint } from './guidance.ts'
+import { account, affordable, embark, points, post, tuition } from './account.ts'
+import { bonusFor, emptyKit, initialPlan, jobs, selected, status, tasks } from './logbook.ts'
+import { catalog, describe, field, gear, outfit } from './outfit.ts'
+import { achievements, achieved, recordAchievements } from './achievements.ts'
+import { disabled, readSimulation, refill, simulationKey, snapshot, titleSequence } from './simulation.ts'
 import { rollingDie } from './d20.ts'
 import { starlight } from './starlight.ts'
 import { report, paintReport } from './report.ts'
+import { attributes, formatLoadout, gainNavigation, navigationActions } from './progression.ts'
+import type { Loadout, NavSkill, TrialKey } from './progression.ts'
 import {
   levels,
   places,
   routes,
   getSkills,
   skills,
-  price,
   learned,
   has,
   done,
@@ -21,7 +33,7 @@ import {
 import type { State, Portrait, Scene, Action, Difficulty } from './model.ts'
 import {
   step,
-  options,
+  actionFor,
   code,
   replay,
   fresh,
@@ -43,18 +55,28 @@ import {
 import { book } from './text.ts'
 import { rate } from './chance.ts'
 import { harbor } from './terminal.ts'
-import { active, read, save, balance, purchase, migrate, canImport, importOnce } from './save.ts'
+import { active, read, save, balance, currentSlot, migrate, canImport, importOnce, navigationCatalog, unlockNavigation } from './save.ts'
 import { panorama, portrait } from './art.ts'
 import { chime, unlock, finish, cancelCue } from './audio.ts'
 
 const $ = (id: string) => document.getElementById(id)!
 const panel = $('panel') as HTMLDialogElement
-const data = read()
+const normal = read()
+let data = normal
+let preferences = readSimulation()
+const secret = titleSequence()
+let returnPoint: { frame: number; dream: number; notice: string } | undefined
 const sky = starlight()
 let s = data.game,
   frame = 0,
   timer = 0,
   stored = true
+let unlockNotice = ''
+let nextKit:Loadout = { ...emptyKit(),points:account().levels }
+let nextPlan = initialPlan()
+let draftPlan = {...nextPlan}
+let draftKit = emptyKit()
+const copyKit = (kit: Loadout): Loadout => ({ equipped: kit.equipped, points: [...kit.points] })
 const father = '「七号泊位靠墙那盏灯又坏了。你回来，走亮着的那边。」'
 const svg = (path: string) => '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="' + path + '"/></svg>'
 const nextIcon = svg('M7 4l6 6-6 6')
@@ -66,7 +88,7 @@ const set = (id: string, html: string) => {
 }
 function persist() {
   data.game = s
-  stored = save(data)
+  if (!s.simulation) stored = save(data)
 }
 function sound() {
   if (!$('sound')) return
@@ -94,7 +116,12 @@ function theme() {
     : 'M14 10a4 4 0 1 1-8 0 4 4 0 1 1 8 0M10 1v3m0 12v3M1 10h3m12 0h3M3.5 3.5l2 2m9 9 2 2m0-13-2 2m-9 9-2 2'
   set('theme', svg(icon) + '<span>' + mode + '模式</span>')
 }
-function renderAction(a: Action, i: number) {
+const whitePier = (g:State) => g.storyGrowth && g.station===2 && g.route==='rim' && reachable(g,'rim') && g.fuel>0
+function departureChoices(a: Action) {
+  if (whitePier(s)) a={...a,text:'登船，准备离港。'}
+  return '<aside class="forecast">' + departureHint(s,a) + '</aside><div id="choices">' + renderAction(a,-1) + '</div>'
+}
+function renderAction(a: Action, i: number | TrialKey) {
   const delta = preview(s, a)
   const item = (label: string, n: number) =>
     n
@@ -107,8 +134,11 @@ function renderAction(a: Action, i: number) {
         Math.abs(n) +
         '</em>'
       : ''
-  const fail = a.miss && preview(s, a.miss)
-  const key = i === -1 ? '↗' : 'ABCDR'[i]
+  const guaranteed = !!(s.simulation?.pass && delta && a.dc && a.miss)
+  const fail = !guaranteed && a.miss && preview(s, a.miss)
+  const key = typeof i === 'string' ? i : i === -1 ? '↗' : 'ABCDR'[i]
+  const check = a.attribute === undefined ? '' : attributes[a.attribute] + ' +' + (bonusFor(s,a.attribute))
+  const why = reason(s,key)
   const control = i === -1 ? 'id="depart"' : 'data-key="' + key + '"'
   const warn = (d: NonNullable<typeof delta>) =>
     d.ending.startsWith('FAIL') ? '航程中断' : s.fuel + d.fuel === 0 ? '燃油即将归零' : ''
@@ -120,26 +150,29 @@ function renderAction(a: Action, i: number) {
       ) +
       (a.blocked
         ? ''
-        : (a.dc ? mark(percent(a) + '%', 'chance') : '') +
+        : (a.dc ? mark('暂不可选') : '') +
           item('体力', Math.min(0, a.stamina || 0)) +
           item('信用点', Math.min(0, a.money || 0)) +
           item('燃料', Math.min(0, a.fuel || 0)))
     : mark(
-        a.dc
-          ? percent(a) + '% · d20 ≥ ' + a.dc
+        guaranteed ? '模拟必过' : a.dc
+          ? check
+            ? '成功率 ' + Math.min(20, 21 - a.dc + bonusFor(s,a.attribute!)) * 5 + '% · ' + check
+            : '成功率 ' + percent(a) + '%'
           : s.id === 'SOS' && i === 1 && !a.fuel
             ? '救援 0%'
             : '',
         'chance',
       ) +
-      (key === 'R' ? mark('跳过本回合', 'chance') : '') +
+      (key === 'R' ? mark(a.stamina ? '跳过本回合' : '撤离并结束本回合', 'chance') : '') +
       item('体力', delta.stamina) +
-      item(fail && delta.fuel !== fail.fuel ? '成功燃料' : '燃料', delta.fuel) +
+      (i === -1 ? '' : item(fail && delta.fuel !== fail.fuel ? '成功燃料' : '燃料', delta.fuel)) +
       item(fail && delta.credits !== fail.credits ? '成功信用点' : '信用点', delta.credits) +
       item(fail && delta.traces !== fail.traces ? '成功航迹' : '航迹', delta.traces) +
-      cost(delta, fail ? '成功后' : '') +
+      cost(delta, fail ? '成功后' : i === -1 ? '若无其他补给，' : '') +
       (fail
-        ? item('失败燃料', fail.fuel !== delta.fuel ? fail.fuel : 0) +
+        ? item('失败体力', fail.stamina !== delta.stamina ? fail.stamina : 0) +
+          item('失败燃料', fail.fuel !== delta.fuel ? fail.fuel : 0) +
           item('失败信用点', fail.credits !== delta.credits ? fail.credits : 0) +
           item('失败航迹', fail.traces !== delta.traces ? fail.traces : 0) +
           cost(fail, '失败即') +
@@ -147,7 +180,7 @@ function renderAction(a: Action, i: number) {
         : '')
   return (
     '<button class="choice' +
-    (i === 3 ? ' special' : '') +
+    (i === 3 || typeof i === 'string' ? ' special' : '') +
     '" ' +
     control +
     (delta ? '' : ' disabled') +
@@ -155,6 +188,8 @@ function renderAction(a: Action, i: number) {
     key +
     '</b><span class="action-text">' +
     a.text +
+    (key==='R' && (a.stamina ?? 0)>0 ? '<small class="reason">错过这一班，也就错过了由它开启的后续。</small>' : '') +
+    (why ? '<small class="reason">'+why+'</small>' : '') +
     '</span>' +
     (badges ? '<small class="changes">' + badges + '</small>' : '') +
     nextIcon +
@@ -162,10 +197,23 @@ function renderAction(a: Action, i: number) {
   )
 }
 const difficultyNames = ['简单', '普通', '困难']
-let nextDifficulty: Difficulty = s.difficulty
+let draftDifficulty: Difficulty = 1
+function previewDifficulty(mode:Difficulty) {
+  draftDifficulty=mode
+  panel.querySelectorAll<HTMLElement>('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===String(mode))))
+  set('difficulty-detail','随机补给机会：'+[75,50,25][mode]+'%<br>航行属性检定：≥ '+(10+mode))
+}
+let nextDifficulty: Difficulty = 1
+try {
+  const saved = localStorage.getItem('return2127.difficulty')
+  if (saved && /^[012]$/.test(saved)) nextDifficulty = Number(saved) as Difficulty
+} catch {}
 let onHome = true
 let drawn = false
 function menu() {
+  clearAwards()
+  pendingAwards=[]
+  resetReading()
   window.clearTimeout(timer)
   onHome = true
   sky(true)
@@ -176,20 +224,21 @@ function menu() {
     harbor($('hangar') as HTMLCanvasElement)
     drawn = true
   }
+  $('simulation').hidden = !preferences
+  $('begin').textContent = snapshot(preferences) ? '新模拟航程' : '开始游戏'
   const inProgress = active(data)
   const resume = $('resume') as HTMLButtonElement
   resume.disabled = !inProgress
   set('checkpoint', inProgress
     ? '<span>第 ' + s.station + ' 站</span><i aria-hidden="true"></i><span>' + difficultyNames[s.difficulty] + '</span>'
     : '<small>暂无进行中的航程</small>')
-  $('hint').textContent = inProgress ? '航程进行中，专长仅可查看' : '专长仅在开航前分配'
-  document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(button => {
-    const index = Number(button.dataset.mode)
-    button.setAttribute('aria-pressed', String(index === nextDifficulty))
-    button.title = '新航程 · 燃料 ' + levels[index].fuel + ' · 信用点 ' + levels[index].credits + ' · 补给机会 ' + rate[index] + '%'
-  })
+  $('hint').textContent =
+    (nextKit.equipped ? gear[nextKit.equipped][0] : '未携带装备') + ' · 技能点 ' + points(account())
+  $('difficulty').textContent = '难度：' + difficultyNames[nextDifficulty]
 }
 function enter() {
+  resetReading()
+  secret('')
   onHome = false
   sky(false)
   $('landing').hidden = true
@@ -199,34 +248,67 @@ function enter() {
   window.scrollTo(0, 0)
 }
 function home() {
+  if (returnPoint) {
+    cancelCue()
+    data = normal
+    s = data.game
+    frame = returnPoint.frame
+    dreamFrame = returnPoint.dream
+    unlockNotice = returnPoint.notice
+    returnPoint = undefined
+  }
   if (panel.open) panel.close()
   menu()
   window.scrollTo(0, 0)
   $(active(data) ? 'resume' : 'begin').focus({preventScroll:true})
 }
+const compact=$('compact')
+const fullPanel=document.querySelector('header nav')!
+function resourceVisibility() {
+  const edge=fullPanel.getBoundingClientRect().bottom
+  compact.hidden=onHome || edge>0
+  $('award-notice').style.top=Math.max(0,edge,compact.getBoundingClientRect().bottom)+6+'px'
+}
+window.addEventListener('scroll',resourceVisibility,{passive:true})
+window.addEventListener('resize',resourceVisibility)
 function hud() {
+  const fuelIcon=svg('M3 17h10M5 17V3h8v14M6 8h6m1 3h2v3q3 3 3-1V7l-3-3')
+  const energyIcon=svg('M11 2 4 11h5l-1 7 8-10h-6z')
+  const creditIcon=svg('M6 2h8l4 4v8l-4 4H6l-4-4V6Zm7 5H8v6h5')
+  set('compact','<span>'+fuelIcon+'燃油 '+s.fuel+'</span><span>'+energyIcon+'体力 '+energy(s)+
+    '</span><span>'+creditIcon+'信用点 '+s.credits+'</span>')
+  resourceVisibility()
+  $('field').hidden = !s.plan || !!s.storyGrowth || data.intro || dreamFrame>=0 || !!s.end
+  if (s.plan && !s.storyGrowth) {
+    const count=tasks(s).filter(t=>energy(s)>=t.cost).length
+    $('field').textContent='返航日志' + (count?' · '+count+' 项可办':'') +
+      (has(s,'settled')?' · 已结算':has(s,'objective')?' · 待结算':selected(s)==='-'?'':' · '+jobs[+selected(s)][0])
+  }
+  $('sim-bar').hidden = !s.simulation
+  $('refill').hidden = !s.simulation?.refill || !!s.end || data.intro || dreamFrame >= 0
+  ;($('skills') as HTMLButtonElement).disabled = !!s.simulation
   $('level').textContent = difficultyNames[s.difficulty]
   theme()
   sound()
-  set('skills', svg('M10 2l2 5 6 1-4 4 1 6-5-3-5 3 1-6-4-4 6-1Z') + '专长 · ' + balance(data))
+  set('skills', svg('M10 2l2 5 6 1-4 4 1 6-5-3-5 3 1-6-4-4 6-1Z') + '专长 · ' + getSkills(s.mask).length)
   $('skills').title = '航迹余额 ' + balance(data) + ' · 查看专长'
   $('skills').setAttribute('aria-label', '航迹与专长，可用航迹 ' + balance(data))
   $('energy').setAttribute('aria-label', '体力 ' + energy(s))
-  set('energy', svg('M9 1h6v3h-2v3h-2v2h6v2h-2v2h-2v2h-2v2H9v2H6v-4h2v-4H3V9h2V7h2V4h2Z') + '体力<b>' + energy(s) + '</b>')
+  set('energy', energyIcon + '体力<b>' + energy(s) + '</b>')
   $('energy').title = '体力 ' + energy(s) + ' / ' + capacity + ' · 低至 2 点可放弃普通事件休息'
   $('energy').classList.toggle('low', energy(s) <= 2)
   $('fuel').classList.toggle('low', s.fuel < 2)
   set(
     'fuel',
-    svg('M3 17h10M5 17V3h8v14M6 8h6m1 3h2v3q3 3 3-1V7l-3-3') +
-      '燃料<b>' +
+    fuelIcon +
+      '燃油<b>' +
       s.fuel +
       '</b><div class="tank">' +
       Array.from({ length: 8 }, (_, i) => '<i class="' + (i < s.fuel ? 'on' : '') + '"></i>').join('') +
       '</div>',
   )
-  set('money', svg('M6 2h8l4 4v8l-4 4H6l-4-4V6Zm7 5H8v6h5') + '信用点<b>' + s.credits + '</b>')
-  $('fuel').setAttribute('aria-label', '燃料 ' + s.fuel)
+  set('money', creditIcon + '信用点<b>' + s.credits + '</b>')
+  $('fuel').setAttribute('aria-label', '燃油 ' + s.fuel)
   $('money').setAttribute('aria-label', '信用点 ' + s.credits)
   const shuttle = s.miheArc && s.route === 'res' && !done(s, 'EXL-01')
   const independent = s.miheArc && !s.route && done(s, 'EXL-07') && !done(s, 'CAR-08') && !done(s, 'FRT-08')
@@ -243,9 +325,9 @@ function hud() {
     '第 ' +
     num(s.station) +
     ' 站 · ' +
-    num(s.history.length) +
+    num(s.history.filter(h => !h.side).length) +
     ' 回合 · ' +
-    (stored ? '已自动保存' : '仅本页保存')
+    (s.simulation ? '模拟航程' : stored ? '已自动保存' : '仅本页保存')
 }
 const intro = [
   {
@@ -261,6 +343,131 @@ const intro = [
     body: father + '\n录音里，锅盖轻轻响了一下。我把这一段倒回去，又听了一遍。',
   },
 ]
+const station=()=>stationScenes(s,data.stationView)
+// Only describe the immediate local outcome. The following voyage is separate.
+const stationEffects:Record<string,string>={
+  a:'接单待核货', ':aB':'急药先走，不接整单', ':aC':'保留匿名底稿，不接单',
+  c:'接下检修，待试机', ':cB':'临时供水，不接检修', ':cC':'停泵，交下一班',
+  d:'带走备件，待试机', ':dB':'旧泵拆件，不再试机', ':dC':'整泵留样，不再试机',
+  u:'接下检修，接着试机', ':uB':'师傅负责试机', ':uC':'氧气阀优先，不接修泵',
+  f:'记下导航零点', ':fB':'完成校零，兼顾后船', ':fC':'照亮栈桥，错过校零',
+  h:'完成签收', ':hB':'由收货组复点，不签收', ':hC':'留箱待验，不签收', ':hD':'匿名公示，完成签收',
+  i:'完成试机', j:'以值工换试机', ':iC':'让出替换阀，试机未完成', ':iD':'完成试机，备件留坞',
+  m:'记下领航窗口', ':mB':'记下窗口，兼顾后船', ':mC':'只留录音，无领航数据',
+  n:'完成领航考核', ':nB':'考核记在见习员名下', ':nC':'警示后船，撤下考核', ':nD':'完成领航考核',
+  o:'核验信号', ':oB':'只发提醒，不作核验', ':oC':'留样送检，不作核验',
+  p:'个人领用器材', ':pB':'留作公用，个人不领', ':pC':'转交搜救组，个人不领',
+  s:'个人领牌', ':sB':'转给替班工，个人不领', ':sC':'夜班共用，个人不领',
+}
+function stationPreview(g:State,t:ReturnType<typeof tasks>[number]) {
+  const tags:string[]=[]
+  if (t.cost) tags.push('<em class="cost">体力 −'+t.cost+'</em>')
+  if (t.credit) tags.push('<em class="cost">信用点 −'+t.credit+'</em>')
+  if (locked(g,t)) {
+    tags.push('<em class="cost">'+(t.cost>energy(g)?'体力不足':'信用点不足')+'</em>')
+  } else {
+    const id=data.runId ?? ''
+    // Station steps are pure and deterministic. Never post the preview to the account.
+    if (g.storyGrowth && !g.simulation && !has(g,'settled') && /^[a-f0-9]{32}$/.test(id)
+        && currentSlot() && !(id in account().paid) && has(step(g,t.key),'settled'))
+      tags.push('<em class="gain">成长点 +1</em>')
+    tags.push('<span>'+stationEffects[t.key]+'</span>')
+  }
+  return '<small class="changes station-preview">'+tags.join('')+'</small>'
+}
+function taskButton(t:ReturnType<typeof tasks>[number],g:State) {
+  const short=t.cost>energy(g)
+  if (g.stationChoices) {
+    const k=letter(t.key)
+    const blocked=locked(g,t)
+    // Keep the stored action label and replay history unchanged.
+    const method=k==='D' && t.group ? stationChoices[t.group].d : undefined
+    const title=method?.skill===undefined ? t.label :
+      method.label.replace(/。$/,'')+'<span class="station-skill">（'+skills[method.skill]+'）</span>'
+    return '<button class="choice" data-task="'+t.key+'" data-local="'+k+'" '+(blocked?'disabled':'')+
+      '><b>'+k+'</b><span class="action-text">'+title+'</span>'+
+      stationPreview(g,t)+nextIcon+'</button>'
+  }
+  return '<button class="secondary conversation" data-task="'+t.key+'" '+
+    (short?'disabled':'')+'>'+t.label+(short?' · 体力不足，需 '+t.cost+' 点，当前 '+energy(g)+' 点':
+    t.cost?' · 体力 −'+t.cost:'')+'</button>'
+}
+function showStation(prev:string) {
+  const {groups,active}=station()
+  if (!active) return false
+  const pump=active.key==='i'
+  const next=groups[(groups.indexOf(active)+1)%groups.length]
+  $('content').dataset.event=pump?'pump-test':'station-'+active.key
+  const controls=active.rows.map(t=>taskButton(t,s)).join('')+
+    (groups.length>1?btn('next-work','换一件事 · '+next.title):'')+
+    btn('defer-work',pump && s.id==='EXL-04' && s.station===3?'暂不试机，先去接驳口。仍可跟船。':'按原航程继续')
+  scene(port(s)?'dock':'night',active.face,active.title,places[s.station]+(pump?' · 修理坞':' · 途中停留')+(s.stationChoices?' · <span class="optional-task">可选任务</span>':''),
+    active.body,'<div class="workshop">'+controls+'</div>',prev,true)
+  return true
+}
+const mobile=matchMedia('(max-width:760px),(max-height:500px)')
+// Only an intentional scroll changes reading mode. Alignment, dice,
+// card height changes and panel focus must not change it.
+const banner=document.querySelector<HTMLElement>('.scene')!
+const restoreBanner=$('banner-back')
+let readingMode=false
+let intent=0, finger=0
+function resetReading() {
+  readingMode=false
+  $('content').classList.remove('reading-end')
+  intent=0
+  restoreBanner.hidden=true
+  banner.classList.remove('folded')
+}
+function scrollIntent(direction:number) {
+  if (panel.open || onHome || !mobile.matches || rolling) return
+  intent=Math.sign(direction)
+}
+window.addEventListener('touchstart',e=>{finger=e.touches[0].clientY;intent=0},{passive:true})
+window.addEventListener('touchmove',e=>{
+  const y=e.touches[0].clientY
+  scrollIntent(finger-y)
+  finger=y
+},{passive:true})
+window.addEventListener('wheel',e=>scrollIntent(e.deltaY),{passive:true})
+window.addEventListener('keydown',e=>{
+  if (['ArrowDown','PageDown','End'].includes(e.key)) scrollIntent(1)
+  if (['ArrowUp','PageUp','Home'].includes(e.key)) scrollIntent(-1)
+})
+window.addEventListener('scroll',()=>{
+  if (!intent || panel.open || onHome || !mobile.matches || rolling || s.end) return
+  const edge=banner.getBoundingClientRect().bottom
+  if (intent>0 && !banner.classList.contains('folded') &&
+      edge<=compact.getBoundingClientRect().bottom+8) readingMode=true
+  if (intent<0 && (edge>compact.getBoundingClientRect().bottom+28 || (scrollY===0 && !restoreBanner.hidden))) resetReading()
+},{passive:true})
+restoreBanner.onclick=()=>{
+  resetReading()
+  window.scrollTo(0,0)
+  resourceVisibility()
+  $('settings').focus({preventScroll:true})
+}
+mobile.addEventListener('change',()=>{if(!mobile.matches) resetReading()})
+function pastBanner() {
+  intent=0
+  return mobile.matches && readingMode
+}
+function positionCard(reading:boolean) {
+  intent=0
+  const content=$('content')
+  // The ending has no panorama. Reserve space inside the card so that
+  // alignment scrolls both header rows away before the compact bar appears.
+  content.classList.toggle('reading-end',reading && !!s.end)
+  const offset=s.end ? 0 : 48+($('award-notice').hidden ? 0 : 82)
+  const short=reading && !s.end && content.offsetHeight<innerHeight-offset
+  banner.classList.toggle('folded',short)
+  restoreBanner.hidden=!short
+  const anchor=$('nav-notice').hidden?content:$('nav-notice')
+  const top=anchor.getBoundingClientRect().top + window.scrollY
+  window.scrollTo(0,reading && !short ? Math.max(0,top-offset) : 0)
+  resourceVisibility()
+}
+const recapArrow = svg('M3 4v8h13m-5-5 5 5-5 5')
 function scene(
   mode: Scene,
   face: Portrait,
@@ -269,6 +476,7 @@ function scene(
   body: string,
   controls: string,
   recap = '',
+  standalone = false,
 ) {
   const art = $('art') as HTMLCanvasElement
   art.setAttribute(
@@ -286,7 +494,7 @@ function scene(
   content.classList.toggle('intro', data.intro)
   content.innerHTML =
     (recap
-      ? '<div class="recap">' + svg('M3 4v8h13m-5-5 5 5-5 5') + '<span>' + recap + '</span></div>'
+      ? '<div class="recap">' + recapArrow + '<span>' + recap + '</span></div>'
       : '') +
     '<div class="head"><canvas id="face" width="32" height="32" aria-hidden="true"></canvas><div><div class="label">' +
     who +
@@ -295,12 +503,13 @@ function scene(
     '</h1></div></div><p id="story">' +
     body +
     '</p>' +
-    controls
-  if (!data.intro) verdict()
+    controls + (!standalone && !data.intro && dreamFrame<0 && station().groups.length
+      ? btn('return-work','回到本站办理') : '')
+  if (!data.intro && !standalone) verdict()
   portrait($('face') as HTMLCanvasElement, face)
 }
 // Read the committed record only. The presentation never samples a die.
-const rollLine = /^d20 掷出 (\d+) · 需 ≥ (\d+) · (成功|失败)。/
+const rollLine = /^d20 掷出 (\d+) · 需 ≥ (\d+) · (成功|失败)(?:〔([^〕]+)〕)?。/
 const die = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2 44 13V35L24 46 4 35V13Z M4 13 24 9 44 13 37 33 24 46 11 33 4 13 M11 33 24 9 37 33Z M24 2V9 M4 35 11 33 M44 35 37 33"/></svg>'
 let rolling = false
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -313,18 +522,18 @@ try {
 
 // The roll has already been committed. Only advance the presentation on
 // visible frames, never spending its duration on loading or a stalled tab.
-function animateRoll(dc: number, reveal: () => void) {
+function animateRoll(dc: number, reveal: () => void, check = '') {
   const gentle = diceMode === 'auto' && reduceMotion.matches
   const shape = '<svg aria-hidden="true"></svg>'
   set('content', '<div class="rolling">' + shape +
     '<div class="pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
-    '<span>掷骰中　需要 ≥' + dc + '</span></div>')
+    '<span>掷骰中　' + (check ? '检定 · ' + check + '　' : '') + '需要 ≥' + dc + '</span></div>')
   const box = $('content').querySelector<HTMLElement>('.rolling')!
   const cube = box.querySelector('svg')!
   const paint = rollingDie(cube, gentle ? 0 : Math.max(0, Math.min(258, (box.clientWidth-96)*.52)))
   paint(0)
   const pips = box.querySelectorAll('i')
-  box.scrollIntoView({ block: 'nearest' })
+  if (!mobile.matches) box.scrollIntoView({ block: 'nearest' })
   let last = 0, elapsed = 0, face = -1
   function frame(now: number) {
     if (!document.hidden) {
@@ -352,15 +561,38 @@ function verdict(target: HTMLElement = $('content')) {
   if (!roll) return
   const box = document.createElement('div')
   box.className = 'verdict recap' + (roll[3] === '失败' ? ' miss' : '')
-  box.innerHTML = die + '<div><strong>掷出 ' + roll[1] + '</strong><small>需要 ≥' + roll[2] + '</small></div><b>' + roll[3] + '</b>'
+  box.innerHTML = die + '<div><strong>掷出 ' + roll[1] + '</strong><small>' + (roll[4] ? roll[4] + ' · ' : '加成 +0 · ') + '需要 ≥' + roll[2] + '</small></div><b>' + roll[3] + '</b>'
   target.prepend(box)
+  if (roll[3] === '失败') {
+    const detail = document.createElement('p')
+    detail.textContent = failureHint(s)
+    box.after(detail)
+  }
 }
 let dreamFrame = -1
+let pendingAwards:number[]=[]
 function show() {
+  renderCard()
+  if (pendingAwards.length && !onHome) {
+    announce(pendingAwards)
+    pendingAwards=[]
+    resourceVisibility()
+  }
+}
+function renderCard() {
   if (onHome) return
   window.clearTimeout(timer)
   persist()
   hud()
+  const notice=$('nav-notice')
+  const last=s.history.at(-1)
+  const stationResult=!!(unlockNotice && s.storyGrowth && last?.id==='LOG' && !last.arrival)
+  notice.hidden = !unlockNotice
+  notice.classList.toggle('station-result',stationResult)
+  if (stationResult) {
+    notice.innerHTML='<div class="recap">'+recapArrow+'<span></span></div>'
+    notice.querySelector('span')!.textContent=unlockNotice
+  } else notice.textContent=unlockNotice
   document.querySelector<HTMLElement>('.scene')!.hidden = !!s.end
   $('content').classList.toggle('finished', !!s.end)
   $('content').dataset.event = data.intro
@@ -380,14 +612,14 @@ function show() {
       f.body,
       '<div class="progress"><div></div></div><div class="actions">' +
         btn('skip', '跳过开场') +
-        btn('training', '专长 · ' + balance(data)) +
+        (s.simulation ? '' : btn('training', '专长 · ' + getSkills(s.mask).length)) +
         btn('advance', frame ? '进入航程' : '下一幕', true) +
         '</div>',
     )
     timer = window.setTimeout(advance, 7000)
     return
   }
-  const prev = s.recap.replace(rollLine, '')
+  const prev = s.storyGrowth && s.history.at(-1)?.id==='LOG' && !s.history.at(-1)?.arrival ? '' : resultHTML(s.recap.replace(rollLine, ''), s.history.at(-1)?.cause)
   if (dreamFrame >= 0) {
     const scenes = [
       '我睡着了。引擎声变成一串齐整的字节。舱壁像一行行能擦掉的代码，剥落下来。连我上过班的航港，也是机器搭出来的吗？',
@@ -405,9 +637,11 @@ function show() {
     timer = window.setTimeout(() => {
       dreamFrame = dreamFrame === 2 ? -1 : dreamFrame + 1
       show()
+      if (readingMode) positionCard(true)
     }, 5000)
     return
   }
+  if (!s.end && showStation(prev)) return
   if (s.pendingLeg) {
     scene(
       port(s) ? 'dock' : 'night',
@@ -415,7 +649,7 @@ function show() {
       port(s) ? '等待离港' : '准备启程',
       places[s.station],
       prev,
-      '<div id="choices">' + renderAction(legAction(s), -1) + '</div>',
+      departureChoices(legAction(s, true)),
     )
     return
   }
@@ -426,24 +660,35 @@ function show() {
       '已登船，尚未离港',
       '殖民地航港 · 等待放行',
       prev + '\n舱门合拢，系缆还没松。等航港放行，我们就往环带中转站去。',
-      '<div id="choices">' + renderAction(firstLeg, -1) + '</div>',
+      departureChoices(firstLeg),
     )
     return
   }
   if (s.end) {
     // Keep the narrative ending here and the detailed rewind in the log.
     const body = ending(s).split('\n\n航程回溯')[0]
+    if (s.simulation) {
+      set('content', '<div class="epilogue"><h2>模拟航程 · ' + book[s.id].title + '</h2>' +
+        '<p id="story">' + prev + '\n' + body + '</p>' + btn('new', '返回首页', true) + '</div>')
+      return
+    }
     set('content', report(s, balance(data), rollLine, difficultyNames[s.difficulty]) +
       '<div class="epilogue"><h2>' + book[s.id].title + '</h2>' +
       '<p id="story">' + (prev ? prev + '\n' : '') + body + '</p>' +
-      '<div class="actions">' + btn('review', '航行日志') + btn('training', '学习专长') +
+      (localNotes(s).length?'<h3>沿途留下的事</h3><p>'+localNotes(s).join('<br>')+'</p>':'')+
+      (s.plan && !s.storyGrowth ? '<p>返航日志 · '+status(s)+'</p>' : '') +
+      (data.awards?.length ? '<p>本局解锁 · ' + data.awards.map(i=>achievements[i][0]).join('、') + '</p>' : '') +
+      '<div class="actions">' + btn('awards', '成就') + btn('review', '航行日志') + btn('training', '专长') +
       btn('new', '返回首页', true) + '</div></div>')
     paintReport($('finale') as HTMLCanvasElement, s.end === 'earth')
     verdict(document.querySelector<HTMLElement>('.epilogue')!)
   } else {
     const card = encounter(s)
     const pause = rest(s)
-    const choices = card.options.map(renderAction).join('') + (pause ? renderAction(pause, 4) : '')
+    const trial = navigationActions(s)
+    const choices = card.options.map(renderAction).join('') +
+      (['X', 'Y', 'Z', 'V'] as const).flatMap(key => trial[key] ? [renderAction(trial[key], key)] : []).join('') +
+      (pause ? renderAction(pause, 4) : '')
     scene(
       card.scene,
       card.face,
@@ -460,14 +705,38 @@ function advance() {
   else data.intro = false
   show()
 }
+function rewards(prior:State) {
+  unlockNotice=''
+  if (s.simulation || !currentSlot()) return
+  const notes = post(prior,s,data.runId ?? '')
+  if (s.plan && has(s,'rimSignalVerified') && !has(prior,'rimSignalVerified') && s.station<=5)
+    notes.push('线索更新 · 到赤苔中继坞找夏岚交接')
+  if (s.plan && has(s,'cargoRelease') && !has(prior,'cargoRelease'))
+    notes.push(s.storyGrowth?'线索更新 · 离港前找周领班交接':'线索更新 · 在返航日志找周领班交接')
+  const skill = s.plan ? (has(s,'instrument') && !has(prior,'instrument') ? 'F' :
+    has(s,'dispatchBadge') && !has(prior,'dispatchBadge') ? 'W' : '') : gainNavigation(prior,s)
+  if (skill) {
+    const saved=unlockNavigation(skill)
+    if (saved.isNew) notes.push('获得 '+gear[skill][0]+' · '+gear[skill][1]+'下次出航可携带。'+(saved.stored?'':'仅本页保存。'))
+  }
+  const awards=recordAchievements(prior,s)
+  if (awards.length) {
+    data.awards=[...(data.awards ?? []),...awards]
+    pendingAwards.push(...awards)
+  }
+  unlockNotice=notes.join('　')
+  if (s.end) data.last=code(s)
+}
 function choose(key: string) {
   if (onHome || rolling || dreamFrame >= 0 || data.intro || s.end || panel.open) return
-  const action = key === 'R' ? rest(s) : options(s)['ABCD'.indexOf(key)]
+  if (station().active) return
+  const action = actionFor(s, key)
   if (!action || !preview(s, action)) return
+  const reading=pastBanner()
+  const prior = s
   s = step(s, key)
-  if (s.end) {
-    data.last = code(s)
-  }
+  if (s.station!==prior.station) delete data.stationView
+  rewards(prior)
   const settled = s
   const sounded = !data.mute
   // A short landscape viewport can end above the die. Keep the full
@@ -480,7 +749,8 @@ function choose(key: string) {
     rolling = false
     document.querySelector('header')!.inert = false
     show()
-    if (action.dc) expose('.verdict')
+    positionCard(reading)
+    if (action.dc && (!mobile.matches || innerHeight<500 && !reading && $('content').getBoundingClientRect().top>innerHeight-86)) expose('.verdict')
     if (s.end && sounded && !data.mute) {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (settled === s && !data.mute && !document.hidden) void finish(s.end === 'earth')
@@ -489,12 +759,16 @@ function choose(key: string) {
       chime(s.fuel === 0 ? 'low' : s.id === 'MAIN-02' ? 'signal' : 'tap', data.mute)
     }
   }
-  window.scrollTo(0, 0)
-  if (action.dc && diceMode !== 'instant') {
+  if (action.dc && !s.simulation?.pass && diceMode !== 'instant') {
     rolling = true
     persist()
     document.querySelector('header')!.inert = true
-    animateRoll(action.dc, reveal)
+    animateRoll(action.dc, reveal, action.attribute === undefined ? '' : attributes[action.attribute])
+    if (reading) {
+      banner.classList.add('folded')
+      restoreBanner.hidden=true
+    } else positionCard(false)
+    if (innerHeight<500 && !reading) expose('.rolling')
   } else reveal()
 }
 function modal(title: string, body: string) {
@@ -511,7 +785,14 @@ function modal(title: string, body: string) {
   panel.scrollTop = 0
   if (!onHome && data.intro) document.querySelector<HTMLElement>('.progress div')!.style.animationPlayState = 'paused'
 }
+panel.addEventListener('click', e => {
+  if (e.target===panel && panel.querySelector('[data-mode]')) {
+    const rect=panel.getBoundingClientRect()
+    if (e.clientX<rect.left || e.clientX>rect.right || e.clientY<rect.top || e.clientY>rect.bottom) panel.close()
+  }
+})
 panel.onclose = () => {
+  if (onHome && !panel.open && panel.querySelector('[data-mode]')) $('difficulty').focus()
   if (!onHome && (data.intro || dreamFrame >= 0)) show()
 }
 function log(g: State, review = false) {
@@ -535,6 +816,7 @@ function log(g: State, review = false) {
     has(g, 'old') ? '旧名册上的七号泊位，坐标被划去' : '',
     has(g, 'gift') ? '外星录音片' : '',
   ].filter(Boolean)
+  const evidence = records(g)
   const rows = g.history
     .map(
       (h, i) =>
@@ -543,11 +825,10 @@ function log(g: State, review = false) {
         '　' +
         h.title +
         '</b><p>' +
-        h.key +
-        '　' +
+        (g.stationChoices && h.id==='LOG'?'':h.key+'　') +
         h.action +
         '<br>' +
-        h.result.replace(rollLine, '掷出 $1　需要 ≥$2　$3。') +
+        resultHTML(h.result.replace(rollLine, (_, die, dc, outcome, check) => '掷出 ' + die + (check ? ' · ' + check : '') + '　需要 ≥' + dc + '　' + outcome + '。'), h.cause) +
         '</p><div class="row">' +
         places[h.station] +
         (h.arrival ? ' → ' + places[h.arrival] : '') +
@@ -570,17 +851,19 @@ function log(g: State, review = false) {
       '　·　种子 ' +
       g.seed +
       '　·　' +
-      g.history.length +
+      g.history.filter(h => !h.side).length +
       ' 回合</div><p>撤离年份　2127 年</p><h3>父亲的留言</h3><p>' +
       father +
       '</p>' +
       (known ? '<p>短波联系人　' + known + '</p>' : '') +
       (gear.length ? '<p>随身记录　' + gear.join('、') + '</p>' : '') +
+      (evidence.length ? '<h3>本局凭据</h3><p>'+evidence.join('<br>')+'</p>' : '') +
       '<p>本局专长　' +
       (getSkills(g.mask).join('、') || '暂无') +
+      (g.progression ? '<br>本局航行配置　' + (g.plan ? describe(g.progression)+(g.storyGrowth?'':'<br>返航日志　'+status(g))+'<br>临行复训　'+(g.plan.review==='-'?'无':attributes[+g.plan.review]+(has(g,'reviewSpent')?' · 已用':' · 未用')) : formatLoadout(g.progression)) : '') +
       '</p><h3>复盘码</h3><input id="code" aria-label="复盘码" readonly value="' +
       code(g) +
-      '"><p>选中复制，可在航程设置里回放。登船不耗油，抵达下一站才扣一格航行燃料。选项显示本回合的资源净变化。</p>' +
+      '"><p>选中复制，可在航程设置里回放。登船不耗油，离港时按当段航况结算。选项显示本回合的资源净变化。检定使用 20 面骰，掷点加上对应加成，达到目标即成功。</p>' +
       (review ? '<p>本次回放不会改写存档或增加航迹。</p>' : '') +
       rows +
       (g.end ? '<h3>' + book[g.id].title + '</h3><p>' + ending(g).replaceAll('\n', '<br>') + '</p>' : '') +
@@ -600,77 +883,58 @@ const icons = [
   'M17 3 12 17 9 11 3 8Z M3 17l3-3',
 ]
 function training(notice = '') {
-  const available = balance(data)
-  const locked = active(data)
-  const learnedList = getSkills(data.owned)
-  const timing = locked
-    ? '航程进行中，专长仅可查看。本局已锁定：' + (getSkills(s.mask).join('、') || '无') + '。'
-    : '开始游戏后锁定本局专长。'
-  const rows = skills
-    .map((skill, i) => {
-      const owned = learned(data.owned, i)
-      const disabled = locked || owned || available < price
-      return (
-        '<section class="lesson' +
-        (owned ? ' known' : '') +
-        '">' +
-        svg(icons[i]) +
-        '<div class="lesson-title"><strong>' +
-        skill +
-        '</strong><span>' +
-        (owned ? '已学' : '未学') +
-        '</span></div><p>' +
-        uses[i] +
-        '</p>' +
-        '<button data-learn="' +
-        i +
-        '" class="secondary" ' +
-        (disabled ? 'disabled' : '') +
-        ' aria-label="' +
-        skill +
-        '，' +
-        (owned ? '已学' : locked ? '航行中只读' : disabled ? '余额不足' : '花费 ' + price + ' 航迹学习') +
-        '">' +
-        (owned ? '✓ 已学' : locked ? '航行中只读' : disabled ? '余额不足' : '学习 · ' + price + ' 航迹') +
-        '</button></section>'
-      )
-    })
-    .join('')
-  modal(
-    '航迹与专长',
-    '<div class="wallet"><span>可用航迹 <b id="balance">' +
-      available +
-      '</b></span><span>已学 ' +
-      learnedList.length +
-      ' / 3</span></div>' +
-      '<p>每项 ' +
-      price +
-      ' 点航迹，学会后永久保留。遇到适用的事件时，可多选一项 D。' +
-      timing +
-      '</p>' +
-      (notice ? '<div class="feedback" role="status">' + notice + '</div>' : '') +
-      rows +
-      (available < price && learnedList.length < skills.length
-        ? '<p>余额不足。抵达地球或航程中断后，可获得 1 点航迹。</p>'
-        : '') +
-      (data.migrated !== null
-        ? '<p>已迁移 v' + data.imported + '。原累计 ' + data.migrated + ' 点，已学专长按每项 1 点折算。</p>'
-        : '') +
-      (!stored
-        ? '<p id="err">当前只能在本页保留进度。请检查浏览器存储权限，或确认其他标签页没有改写存档。</p>'
-        : '') +
-      '<div class="actions">' +
-      btn('back', onHome ? '返回首页' : '返回航程', true) +
-      (canImport(data) ? btn('transfer', '迁移旧档') : '') +
-      '</div>',
-  )
+  const a=account(), learnedMask=data.owned|a.trained
+  const next=[
+    has(s,'cargoExam')?'保留签回的工票、重量底联或冷库回执，转运港按原单对账。':'搭货船，在环带中转站或白栈港接周领班的交接考核。',
+    has(s,'repairExam')?'到外环矿站换阀试机。':'搭维修船，在白栈港答应夏岚协助检修。',
+    has(s,'measured')?'在冰环按实测潮窗亲自领航。':has(s,'zeroed')?'在冰环实测潮窗，亲自领航。':'搭维修船，在白栈港校准导航零点，抵达冰环后实测并领航。',
+  ]
+  const rows=skills.map((name,i)=>{
+    const known=learned(learnedMask,i)
+    return '<section class="lesson">'+svg(icons[i])+'<div><h3>'+name+'</h3><small>'+
+      (known?'已学':'可学 · 待考核')+'</small><p>'+uses[i]+'</p>'+
+      (known?'':'<p class="requirement"><b>学习条件</b>'+next[i]+'</p>')+'</div></section>'
+  }).join('')
+  modal('剧情专长', '<h3>已学专长 '+getSkills(learnedMask).length+'/3</h3><p>每项各占一席，最多掌握三项。</p>'+
+    (active(data)?'<p>本局已锁定：'+(getSkills(s.mask).join('、')||'无')+'。仅可查看，新学专长下局生效。</p>':'')+
+    (notice?'<p>'+notice+'</p>':'')+rows+catalog(s)+
+    '<h3>成长记录 · 技能点 '+points(a)+'</h3>'+
+    Object.entries(a.paid).reverse().map(([id,j])=>'<p class="growth-line">'+jobs[j][1]+' · +1<small>航次 '+id.slice(0,8)+'</small></p>').join('')+
+    '<div class="actions">'+btn('awards','成就')+btn('back','返回',true)+(canImport(data)?btn('transfer','迁移旧档'):'')+'</div>')
 }
+let trainingTimer=0
+function trainingNotice(message:string) {
+  const notice=$('training-notice')
+  notice.textContent=''
+  requestAnimationFrame(()=>{
+    if (!notice.isConnected) return
+    notice.textContent=message
+    window.clearTimeout(trainingTimer)
+    trainingTimer=window.setTimeout(()=>{ if (notice.textContent===message) notice.textContent='' },4500)
+  })
+}
+function loadoutPanel() {
+  modal('新航程配装',outfit(s,draftKit,draftPlan)+
+    '<div class="actions">'+btn('nav-save','保存下局配置',true)+btn('back','取消')+'</div>')
+  const notice=document.createElement('span')
+  notice.id='training-notice'
+  notice.setAttribute('role','status')
+  notice.setAttribute('aria-atomic','true')
+  panel.querySelector('.top')!.append(notice)
+}
+function repaintLoadout(selector: string) {
+  const top=panel.scrollTop
+  loadoutPanel()
+  panel.scrollTop=top
+  ;(panel.querySelector(selector + ':not(:disabled)') as HTMLButtonElement | null)?.focus()
+}
+
 function transfer() {
   if (!canImport(data)) return
   modal(
     '迁移旧版成长',
     '<p>打开 v0.1.1 至 v0.1.4 当前航程的「航行日志」，复制复盘码并粘贴到这里。请使用最新一局的记录。</p>' +
-      '<p>只在新版开航前迁移，只迁移航迹和专长，从 2127 年重新出发。旧版复盘码只记录开局专长，之后购买的专长可用折回的余额重新学习。</p>' +
+      '<p>只在新版开航前迁移，只迁移航迹和专长，从 2127 年重新出发。旧版复盘码仅包含当局开航前已学的专长。</p>' +
       '<input id="legacy" aria-label="旧版复盘码" placeholder="0.1.3/…"><div id="estimate"></div>' +
       '<div class="actions">' +
       btn('inspect', '核对旧档', true) +
@@ -709,38 +973,60 @@ function inspectLegacy() {
   }
 }
 
+function simulationPanel() {
+  if (!onHome || panel.open) return
+  if (!preferences) {
+    preferences = disabled()
+    storeSimulation()
+    menu()
+  }
+  const toggle = (id: string, label: string, checked: boolean) =>
+    '<label class="sim-choice"><input type="checkbox" id="' + id + '"' + (checked ? ' checked' : '') + '>' + label + '</label>'
+  modal('模拟航程', '<p>仅对新一轮游戏生效</p>' +
+    toggle('sim-enabled', '启用模拟航程', preferences.enabled) +
+    toggle('sim-refill', '允许在本局补满燃料与体力', preferences.refill) +
+    toggle('sim-pass', '可选的行动检定必过', preferences.pass) +
+    '<div class="actions">' + btn('back', '取消') + btn('sim-save', '保存', true) + '</div>')
+}
+function storeSimulation() {
+  try { localStorage.setItem(simulationKey, JSON.stringify(preferences)) }
+  catch { /* Preferences remain available in this tab. */ }
+}
 function settings() {
+  if (s.simulation) {
+    modal('模拟航程', '<div class="actions">' + btn('sound', '') + btn('theme', '') +
+      btn('toMenu', '返回首页', true) + '</div>')
+    theme()
+    sound()
+    return
+  }
   modal(
     '航程设置',
-    '<div class="preferences">' +
+    '<div class="voyage-settings"><p>本局难度　'+difficultyNames[s.difficulty]+'<br>可用航迹 '+balance(data)+'</p>'+
+    '<h3>航程与成长</h3><div class="voyage-actions">' +
+    '<button id="log" class="secondary">'+svg('M4 3h13v14H4zm3 0v14m3-10h4m-4 4h4M2 7h3m-3 6h3')+'航行日志</button>' +
+      (!onHome ? btn('toMenu', '返回首页') : s.end ? btn('result', '查看结局') : '') +
+      btn('awards', '成就') + btn('manage', '剧情专长') + btn('loadout-next', '下局配装') +
+      (canImport(data) ? btn('transfer', '迁移旧档') : '') +
+      '</div>' +
+      '<h3>画面与声音</h3><div class="voyage-actions">' +
       '<button id="theme" class="secondary"></button>' +
       '<button id="sound" class="secondary" aria-description="背景音乐《2127: Return Flight》"></button>' +
-      '<button id="log" class="secondary">' +
-      svg('M4 3h13v14H4zm3 0v14m3-10h4m-4 4h4M2 7h3m-3 6h3') +
-      '航行日志</button>' +
       '</div><label class="dice-setting">掷骰动画<select id="dice-mode">' +
       '<option value="auto">跟随系统（' + (reduceMotion.matches ? '轻柔' : '完整') + '）</option>' +
       '<option value="full">完整动画</option><option value="instant">直接揭晓</option></select></label>' +
       '<label class="dice-setting">星光闪烁<select id="star-mode">' +
       '<option value="auto">跟随系统（' + (reduceMotion.matches ? '静止' : '开启') + '）</option>' +
-      '<option value="on">开启</option><option value="off">静止</option></select></label><p>版本 ' +
-      version + (rulesVersion(s) === version ? '' : ' · 本局沿用 v' + rulesVersion(s) + '，新局启用新版') +
-      '　·　种子 ' +
-      s.seed +
-      '　·　' +
-      difficultyNames[s.difficulty] +
-      '　·　可用航迹 ' +
-      balance(data) +
-      '</p><p>首页难度只用于新航程。简单、普通、困难的随机补给机会分别为 75%、50%、25%。每站只判一次，深空不能买油。已约定的工钱、凭证与人情另算。</p><p>体力上限 6。抵达第 2、3、5、7 站恢复 1。剩余不超过 2 点时可按 R 放弃普通机会，休息恢复 3 点。</p><p>掷出点数达到门槛即成功。失败仍扣标明的付出。必成行动不掷骰，执行成功也可能有代价。</p><p>每次抵达或中断后获得 1 点航迹。每项专长花费 1 点，仅在开航前学习。</p><div class="actions">' +
-      (!onHome ? btn('toMenu', '返回首页') : s.end ? btn('result', '查看结局') : '') +
-      btn('manage', '航迹与专长') +
-      (canImport(data) ? btn('transfer', '迁移旧档') : '') +
-      '</div>' +
-      '<p>点击行动或按 A / B / C / D。燃料见底后只有一次行动，仍无油就中断。可以购油或核销有效凭证。船队援助和维修工单需要相应条件，每局各限一次。信用点用完仍可航行。</p>' +
-      '<h3>回放记录</h3><p>复盘不发放航迹。旧版输入保留原判定。续档码中「!」前为旧航程，之后体力从 6 点起算。</p><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2 或 v0.3 复盘码"><div class="actions">' +
+      '<option value="on">开启</option><option value="off">静止</option></select></label>' +
+      '<h3>航行提示</h3><ul><li>首页难度只影响新航程。</li>' +
+      '<li>部分港口能恢复体力。有休息选项时，可以放弃机会换取体力。撤离不会恢复体力。</li>' +
+      '<li>行动前看好成功率和代价，失败也可能有消耗。</li>' +
+      '<li>新航程中，完成货物交接或修理救援可获得技能点。</li></ul>' +
+      '<h3>回放记录</h3><p class="voyage-meta">版本 '+version+(rulesVersion(s)===version?'':' · 本局沿用 v'+rulesVersion(s))+
+      '<br>种子 '+s.seed+'</p></div><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2 或 v0.3 复盘码"><div class="actions">' +
       btn('watch', '读取复盘码') +
       (data.last ? btn('last', '上局记录') : '') +
-      '</div><h3>重新出发</h3><p>重开将替换当前进度，已获得的航迹与专长保留。</p><input id="seed" aria-label="航程种子" inputmode="numeric" maxlength="10" value="' +
+      '</div>' + (snapshot(preferences) ? '<h3>新模拟航程</h3>' : '<h3>重新出发</h3><p>重开将替换当前进度，已获得的航迹与专长保留。</p>') + '<input id="seed" aria-label="航程种子" inputmode="numeric" maxlength="10" value="' +
       s.seed +
       '"><div class="actions">' +
       btn('restart', '按此种子重开') +
@@ -762,20 +1048,45 @@ function settings() {
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0]
 function start(seed: number) {
   cancelCue()
+  const simulation = snapshot(preferences)
+  const a=account()
+  if ((!simulation && !currentSlot()) || !affordable(a,nextKit.points,nextPlan.review)) {
+    modal('航程已更新','<p>其他标签页已更新存档或技能点，请刷新后重新配装。</p>')
+    return
+  }
+  if (simulation) {
+    returnPoint = { frame, dream: dreamFrame, notice: unlockNotice }
+    data = { ...normal, last: '' }
+  }
   frame = 0
   dreamFrame = -1
+  delete data.stationView
+  data.awards = []
   data.started = true
-  s = fresh(seed, s.traces, data.owned, nextDifficulty)
+  unlockNotice = ''
+  const chosen = copyKit(nextKit)
+  if (chosen.equipped && !navigationCatalog().has(chosen.equipped)) chosen.equipped = ''
+  const mask=data.owned|a.trained
+  s = fresh(seed, s.traces, mask, nextDifficulty, chosen, nextPlan)
+  if (simulation) s.simulation = simulation
+  else {
+    data.owned=mask
+    data.runId=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
+    if (!embark(s,data.runId,mask)) unlockNotice='成长仅保留在本页'
+    nextPlan=initialPlan()
+    nextKit={...emptyKit(),points:account().levels}
+  }
   data.intro = true
   enter()
 }
 function confirmStart(seed: number) {
+  if (snapshot(preferences)) return start(seed)
   modal(
     active(data) ? '替换当前航程？' : '重新出发',
     (active(data) ? '<p>第 ' + s.station + ' 站 · ' + difficultyNames[s.difficulty] + ' 的进度将被覆盖，无法继续。航迹和已学专长保留。</p>' : '') +
     '<p>新航程 · ' + difficultyNames[nextDifficulty] + ' · 种子 ' +
       seed +
-      '。开始后难度和专长立即锁定。</p><div class="actions">' +
+      '。开始后难度和配装立即锁定。<br>' + describe(nextKit) + '</p><div class="actions">' +
       btn('back', '取消') +
       btn('confirm', '确认重开', true) +
       '</div>',
@@ -798,9 +1109,9 @@ document.addEventListener('click', (e) => {
   }
   if (e.detail > 1 && committedClick) return
   committedClick =
-    !!button.dataset.key ||
+    !!button.dataset.key || !!button.dataset.task ||
     !!button.dataset.learn ||
-    ['begin', 'resume', 'skip', 'advance', 'depart', 'new', 'confirm', 'import'].includes(button.id)
+    ['defer-work', 'return-work', 'next-work', 'begin', 'resume', 'skip', 'advance', 'depart', 'new', 'confirm', 'import'].includes(button.id)
   if (e.isTrusted && (button.id === 'sound' ? data.mute : !data.mute)) unlock()
   if (button.dataset.key) {
     choose(button.dataset.key)
@@ -814,23 +1125,113 @@ document.addEventListener('click', (e) => {
   chime(button.id === 'advance' ? 'tape' : 'tap', data.mute)
   if (button.dataset.mode !== undefined) {
     const mode = Number(button.dataset.mode) as Difficulty
-    if (onHome && !panel.open && levels[mode]) {
-      nextDifficulty = mode
-      menu()
+    if (onHome && panel.open && levels[mode]) {
+      previewDifficulty(mode)
     }
     return
   }
-  if (button.dataset.learn !== undefined) {
-    const index = Number(button.dataset.learn)
-    if (purchase(data, index)) {
-      s = data.game
-      if (onHome) persist()
-      else show()
-      training('已学会「' + skills[index] + '」，花费 ' + price + ' 点航迹。')
+  if (['defer-work','return-work','next-work'].includes(button.id) && !onHome && !panel.open && !rolling) {
+    const {groups,active}=station()
+    if (!groups.length) return
+    const reading=pastBanner()
+    if (button.id==='defer-work') {
+      data.stationView={station:s.station,hidden:groups.map(g=>g.token)}
+    } else {
+      const next=active?groups[(groups.indexOf(active)+1)%groups.length]:groups[0]
+      data.stationView={station:s.station,hidden:data.stationView?.hidden??[],focus:next.key}
     }
+    show()
+    positionCard(reading)
+    return
+  }
+  if (button.dataset.task && !onHome && !rolling && !data.intro && dreamFrame<0 && (s.storyGrowth ? !panel.open : panel.open) && !button.disabled) {
+    const prior=s
+    const reading=pastBanner()
+    const key=button.dataset.task
+    if (s.storyGrowth && !station().active?.rows.some(t=>t.key===key && !locked(s,t))) return
+    button.disabled=true
+    s=step(s,key)
+    if (data.stationView) delete data.stationView.focus
+    panel.close()
+    rewards(prior)
+    if (s.storyGrowth) unlockNotice=s.recap+' '+unlockNotice
+    else if (!unlockNotice) unlockNotice=s.recap
+    show()
+    if (s.storyGrowth) positionCard(reading)
+    return
+  }
+  if (button.dataset.review) {
+    draftPlan.review=button.dataset.review
+    repaintLoadout('[data-review="'+draftPlan.review+'"]')
+    return
+  }
+  if (button.dataset.navSkill !== undefined) {
+    const equip = button.dataset.navSkill as NavSkill | ''
+    if (!equip || navigationCatalog().has(equip)) draftKit.equipped = equip
+    repaintLoadout('[data-nav-skill="' + equip + '"]')
+    return
+  }
+  if (button.dataset.navMinus !== undefined || button.dataset.navPlus !== undefined) {
+    const attr = Number(button.dataset.navMinus ?? button.dataset.navPlus)
+    if (!Number.isInteger(attr) || attr<0 || attr>=3 || button.disabled) return
+    const a=account(), level=draftKit.points[attr]
+    if (draftKit.points.some((n,i)=>n<a.levels[i])) {
+      trainingNotice('等级已更新，请刷新后重新配装。')
+      return
+    }
+    if (button.dataset.navPlus !== undefined) {
+      if (level>=3) return
+      const cost=level+1, left=points(a)+tuition(a.levels)-tuition(draftKit.points)
+      if (left<0) return trainingNotice('余额已更新，请减少加点后再保存。')
+      if (left<cost) return trainingNotice('升级需 '+cost+' 技能点，当前 '+left+' 点，还差 '+(cost-left)+' 点。')
+      draftKit.points[attr]++
+    } else if (level>a.levels[attr]) draftKit.points[attr]--
+    if (tuition(draftKit.points)<18) draftPlan.review='-'
+    repaintLoadout('[data-nav-' + (button.dataset.navMinus !== undefined ? 'minus' : 'plus') + '="' + attr + '"]')
     return
   }
   switch (button.id) {
+    case 'difficulty':
+      modal('新航程难度','<div class="levelSelect">'+difficultyNames.map((name,i)=>
+        '<button class="secondary" data-mode="'+i+'" aria-pressed="'+(i===nextDifficulty)+'">'+name+'</button>').join('')+
+        '</div><p id="difficulty-detail" aria-live="polite"></p><div class="actions">'+btn('save-mode','确定',true)+btn('back','取消')+'</div>')
+      previewDifficulty(nextDifficulty)
+      break
+    case 'save-mode':
+      nextDifficulty=draftDifficulty
+      try {localStorage.setItem('return2127.difficulty',String(nextDifficulty))} catch {}
+      panel.close()
+      menu()
+      $('difficulty').focus()
+      break
+    case 'field':
+      modal('返航日志 · '+places[s.station],field(s)+btn('back','返回'))
+      break
+    case 'awards':
+      modal('成就 · ' + achievements.filter((_,i)=>achieved(i)).length + '/7',
+        achievements.map(([name,hint],i) => {
+          const earned=achieved(i)
+          return '<section class="badge-entry'+(earned?'':' locked')+'">'+earthLight+'<div><h3>'+name+
+            '</h3><small>'+(earned?'已解锁':'未解锁')+'</small><p>'+hint+'</p></div></section>'
+        }).join('') + btn('back','返回'))
+      break
+    case 'simulation':
+      simulationPanel()
+      break
+    case 'sim-save': {
+      const checked = (id: string) => ($(id) as HTMLInputElement).checked
+      preferences = { enabled: checked('sim-enabled'), refill: checked('sim-refill'), pass: checked('sim-pass') }
+      storeSimulation()
+      panel.close()
+      menu()
+      break
+    }
+    case 'refill':
+      if (!onHome && !panel.open && !data.intro && dreamFrame < 0 && s.simulation?.refill && !s.end) {
+        s = refill(s, capacity)
+        show()
+      }
+      break
     case 'begin':
       if (onHome) {
         if (active(data)) confirmStart(random())
@@ -846,6 +1247,22 @@ document.addEventListener('click', (e) => {
     case 'home':
     case 'toMenu':
       home()
+      break
+    case 'loadout':
+    case 'loadout-next':
+      draftPlan = {...nextPlan}
+      draftKit = copyKit(nextKit)
+      loadoutPanel()
+      break
+    case 'nav-save':
+      if (!affordable(account(),draftKit.points,draftPlan.review)) {
+        trainingNotice('余额或等级已更新，请重新核对配装。')
+        break
+      }
+      nextPlan={...draftPlan}
+      nextKit = copyKit(draftKit)
+      panel.close()
+      if (onHome) menu()
       break
     case 'lessons':
     case 'skills':
@@ -878,13 +1295,18 @@ document.addEventListener('click', (e) => {
     case 'wake':
       dreamFrame = -1
       show()
+      if (readingMode) positionCard(true)
       break
     case 'depart':
-      if (awaitingDeparture(s) && !panel.open) {
+      if (awaitingDeparture(s) && !panel.open && !station().active) {
+        const reading=pastBanner()
+        const before = s
         s = depart(s)
+        delete data.stationView
+        rewards(before)
         if (s.station === 4 && dream(s)) dreamFrame = 0
         show()
-        window.scrollTo(0, 0)
+        positionCard(reading)
       }
       break
     case 'skip':
@@ -934,7 +1356,21 @@ document.addEventListener('click', (e) => {
     }
   }
 })
+window.addEventListener('blur', () => secret(''))
+document.addEventListener('click', () => secret(''), true)
 document.addEventListener('keydown', (e) => {
+  if (onHome) {
+    if (panel.open || e.isComposing || e.ctrlKey || e.altKey || e.metaKey ||
+        (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]'))) {
+      secret('')
+      return
+    }
+    if (!e.repeat && secret(e.key)) {
+      e.preventDefault()
+      simulationPanel()
+    }
+    return
+  }
   if (
     !onHome &&
     !e.isComposing &&
@@ -942,12 +1378,18 @@ document.addEventListener('keydown', (e) => {
     !e.ctrlKey &&
     !e.altKey &&
     !e.metaKey &&
-    /^[a-dr]$/i.test(e.key) &&
+    /^[a-drxyzv]$/i.test(e.key) &&
     !panel.open
   )
     {
       if (e.isTrusted && !data.mute && !rolling) unlock()
-      choose(e.key.toUpperCase())
+      const k=e.key.toUpperCase()
+      if (s.stationChoices && station().active && !rolling && !data.intro && dreamFrame<0) {
+        e.preventDefault()
+        $('content').querySelector<HTMLButtonElement>('[data-local="'+k+'"]')?.click()
+        return
+      }
+      choose(k)
     }
 })
 menu()
