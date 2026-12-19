@@ -203,7 +203,7 @@ dialog .actions{margin-top:12px}
 .requirement b{display:block;color:var(--cyan);font-size:14px}
 @media(max-width:560px){
  .lesson,.gear-entry,.badge-entry{grid-template-columns:36px minmax(0,1fr);gap:10px;padding:14px 0}
- .gear-icon,.badge-entry .earth-light{width:36px;height:36px}
+ .gear-icon,.achievement-icon,.badge-entry .earth-light{width:36px;height:36px}
  .wallet{padding-top:9px}
  #inner .top{padding-block:10px}
  button{-webkit-tap-highlight-color:transparent}

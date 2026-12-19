@@ -11,6 +11,7 @@ import { account, affordable, embark, points, post, tuition } from './account.ts
 import { bonusFor, emptyKit, initialPlan, jobs, selected, status, tasks } from './logbook.ts'
 import { catalog, describe, field, gear, outfit } from './outfit.ts'
 import { achievements, achieved, recordAchievements } from './achievements.ts'
+import { achievementIcon } from './achievementIcon.ts'
 import { disabled, readSimulation, refill, simulationKey, snapshot, titleSequence } from './simulation.ts'
 import { rollingDie } from './d20.ts'
 import { starlight } from './starlight.ts'
@@ -1216,7 +1217,7 @@ document.addEventListener('click', (e) => {
       modal('成就 · ' + achievements.filter((_,i)=>achieved(i)).length + '/7',
         achievements.map(([name,hint],i) => {
           const earned=achieved(i)
-          return '<section class="badge-entry'+(earned?'':' locked')+'">'+earthLight+'<div><h3>'+name+
+          return '<section class="badge-entry'+(earned?'':' locked')+'">'+achievementIcon(i,earned)+'<div><h3>'+name+
             '</h3><small>'+(earned?'已解锁':'未解锁')+'</small><p>'+hint+'</p></div></section>'
         }).join('') + btn('back','返回'))
       break
