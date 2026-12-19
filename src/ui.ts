@@ -437,6 +437,7 @@ function positionCard(reading:boolean) {
   window.scrollTo(0,reading && !short ? Math.max(0,top-offset) : 0)
   resourceVisibility()
 }
+const recapArrow = svg('M3 4v8h13m-5-5 5 5-5 5')
 function scene(
   mode: Scene,
   face: Portrait,
@@ -463,7 +464,7 @@ function scene(
   content.classList.toggle('intro', data.intro)
   content.innerHTML =
     (recap
-      ? '<div class="recap">' + svg('M3 4v8h13m-5-5 5 5-5 5') + '<span>' + recap + '</span></div>'
+      ? '<div class="recap">' + recapArrow + '<span>' + recap + '</span></div>'
       : '') +
     '<div class="head"><canvas id="face" width="32" height="32" aria-hidden="true"></canvas><div><div class="label">' +
     who +
@@ -553,8 +554,15 @@ function renderCard() {
   window.clearTimeout(timer)
   persist()
   hud()
-  $('nav-notice').hidden = !unlockNotice
-  $('nav-notice').textContent = unlockNotice
+  const notice=$('nav-notice')
+  const last=s.history.at(-1)
+  const stationResult=!!(unlockNotice && s.storyGrowth && last?.id==='LOG' && !last.arrival)
+  notice.hidden = !unlockNotice
+  notice.classList.toggle('station-result',stationResult)
+  if (stationResult) {
+    notice.innerHTML='<div class="recap">'+recapArrow+'<span></span></div>'
+    notice.querySelector('span')!.textContent=unlockNotice
+  } else notice.textContent=unlockNotice
   document.querySelector<HTMLElement>('.scene')!.hidden = !!s.end
   $('content').classList.toggle('finished', !!s.end)
   $('content').dataset.event = data.intro

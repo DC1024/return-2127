@@ -95,5 +95,20 @@ with sync_playwright() as w:
     assert p.is_visible('#depart')
     p.click('#return-work')
     assert p.locator('[data-local]').count()==3
+    # Dual-copy handoff above Mihe, matching the reported result.
+    for width,height in [(320,700),(393,740),(815,900),(985,900),(815,650)]:
+        p.set_viewport_size(dict(width=width,height=height))
+        load(p,'h',1,(1,'A-aAB-AAA-'))
+        p.keyboard.press('d')
+        assert '我核清了每一箱。两张联单分开走纸' in p.inner_text('#nav-notice')
+        assert '成长点 +1' in p.inner_text('#nav-notice')
+        assert p.locator('#nav-notice > .recap').evaluate("""e=>{
+          const r=e.getBoundingClientRect(), head=document.querySelector('#face').getBoundingClientRect()
+          return getComputedStyle(e).backgroundColor==='rgb(32, 42, 57)' &&
+            Math.abs(r.left-head.left)<1 && r.bottom<head.top && e.scrollWidth<=e.clientWidth &&
+            e.querySelector('span').getBoundingClientRect().left>r.left+20
+        }""")
+        if os.getenv('SHOT_DIR'):
+            p.locator('article').screenshot(path=os.path.join(os.environ['SHOT_DIR'],f'notice-{width}-{height}.png'))
     assert not errors,errors
     print('PASS credits, stamina, defer, resume and no duplicate payment')

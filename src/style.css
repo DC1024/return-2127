@@ -45,7 +45,7 @@ canvas{display:block;image-rendering:pixelated}
 .stations .on{background:var(--cyan)}
 .stations .here{background:var(--amber);box-shadow:0 0 7px #efa549c9}
 .stations span{height:1px;width:19px;background:#505a71}
-#content{padding:22px 32px 28px}
+#content,.station-result{padding:22px 32px 28px}
 .recap{background:#202a39;border-left:2px solid #719cae;color:#bbd6db;font-size:14px;padding:8px 14px;margin:0 0 17px;gap:9px;line-height:1.6}
 .recap svg{flex:none}
 .head{gap:15px}
@@ -91,13 +91,13 @@ dialog .actions{margin-top:12px}
 #err{color:#f3ae8e}
 @media(min-width:760px) and (max-height:820px){
  main{padding-top:10px;width:min(900px,94%)}header{margin-bottom:9px}
- #content{padding:16px 25px 19px}#story{margin:11px 0 14px;line-height:1.7}
+ #content,.station-result{padding:16px 25px 19px}#story{margin:11px 0 14px;line-height:1.7}
  .choice{min-height:46px;padding:8px 13px}.recap{margin-bottom:12px}
  #art{max-height:29vh;object-fit:cover;object-position:center 56%}
 }
 @media(max-width:740px){
  .tank,.brand span{display:none}nav{gap:8px}.stat{gap:5px;padding:0 5px 0 0}
- #content{padding:19px}.location{top:10px;left:12px;font-size:12px}.stations{bottom:8px;right:10px}
+ #content,.station-result{padding:19px}.location{top:10px;left:12px;font-size:12px}.stations{bottom:8px;right:10px}
  h1{font-size:22px}.brand svg{width:80px}#face{width:52px;height:52px}
 }
 @media(max-width:560px){
@@ -105,7 +105,7 @@ dialog .actions{margin-top:12px}
  article{border-width:1px 0;border-radius:0}.brand svg{width:68px}
  .stat b{font-size:16px}
  #art{height:clamp(150px,44vw,208px);object-fit:cover;object-position:49% center}
- #content{padding:17px 16px 19px}#story{font-size:15.5px;line-height:1.8;margin:13px 0 16px}
+ #content,.station-result{padding:17px 16px 19px}#story{font-size:15.5px;line-height:1.8;margin:13px 0 16px}
  .choice{font-size:15px;gap:10px;padding:10px 11px}.choice b{width:24px;height:24px}
  .choice svg{width:12px}.label{font-size:12px}
  .recap{font-size:13px;padding:7px 10px}.stations{padding:8px 10px}.stations span{width:12px}
@@ -214,13 +214,13 @@ dialog .actions{margin-top:12px}
 
 /* Reading patch. Only story cards with a preceding result and playable choices.
    Keep the opening, boarding and ending layouts and all action rows unchanged. */
-#content:has(> .recap):has(> #choices) {
+#content:has(> .recap):has(> #choices),.station-result {
   --recap-size: 16.8px;
   --role-size: 15.6px;
   --title-size: 30px;
   --story-size: 19.2px;
 }
-#content:has(> #choices) > .recap {
+#content:has(> #choices) > .recap,.station-result > .recap {
   font-size: var(--recap-size);
   line-height: 1.58;
   padding-block: 9px;
@@ -243,12 +243,12 @@ dialog .actions{margin-top:12px}
   #content:has(> .recap):has(> #choices) { --title-size: 26.4px; }
 }
 @media (max-width: 560px) {
-  #content:has(> .recap):has(> #choices) {
+  #content:has(> .recap):has(> #choices),.station-result {
     --recap-size: 15.6px;
     --role-size: 14.4px;
     --story-size: 18.6px;
   }
-  #content:has(> #choices) > .recap { padding-block: 8px; margin-bottom: 14px; }
+  #content:has(> #choices) > .recap,.station-result > .recap { padding-block: 8px; margin-bottom: 14px; }
   #content:has(> #choices) > .recap ~ .head h1 { letter-spacing: .03em; }
   #content:has(> #choices) > .recap ~ #story { margin-block: 12px 15px; }
 }
@@ -403,6 +403,8 @@ dialog .entry .row{flex-wrap:wrap}
 .nav-stat { display:grid; grid-template-columns: minmax(4.25rem,1fr) 2.75rem 2rem 2.75rem; align-items:center; gap:.4rem; margin:.45rem 0; }
 .nav-stat output { text-align:center; font-variant-numeric:tabular-nums; }
 .nav-unlocked { margin:.75rem 0; }
+#nav-notice.station-result { margin:0; padding-bottom:0; }
+#nav-notice.station-result ~ #content { padding-top:0; }
 #menu #simulation[hidden],#sim-bar[hidden],#refill[hidden]{display:none}
 #sim-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-color:var(--warm)}
 #sim-bar strong{color:var(--warm)}
