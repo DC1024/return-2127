@@ -877,32 +877,28 @@ function settings() {
   }
   modal(
     '航程设置',
-    '<div class="preferences">' +
+    '<div class="voyage-settings"><p>本局难度　'+difficultyNames[s.difficulty]+'<br>可用航迹 '+balance(data)+'</p>'+
+    '<h3>航程与成长</h3><div class="voyage-actions">' +
+    '<button id="log" class="secondary">'+svg('M4 3h13v14H4zm3 0v14m3-10h4m-4 4h4M2 7h3m-3 6h3')+'航行日志</button>' +
+      (!onHome ? btn('toMenu', '返回首页') : s.end ? btn('result', '查看结局') : '') +
+      btn('awards', '成就') + btn('manage', '剧情专长') + btn('loadout-next', '下局配装') +
+      (canImport(data) ? btn('transfer', '迁移旧档') : '') +
+      '</div>' +
+      '<h3>画面与声音</h3><div class="voyage-actions">' +
       '<button id="theme" class="secondary"></button>' +
       '<button id="sound" class="secondary" aria-description="背景音乐《2127: Return Flight》"></button>' +
-      '<button id="log" class="secondary">' +
-      svg('M4 3h13v14H4zm3 0v14m3-10h4m-4 4h4M2 7h3m-3 6h3') +
-      '航行日志</button>' +
       '</div><label class="dice-setting">掷骰动画<select id="dice-mode">' +
       '<option value="auto">跟随系统（' + (reduceMotion.matches ? '轻柔' : '完整') + '）</option>' +
       '<option value="full">完整动画</option><option value="instant">直接揭晓</option></select></label>' +
       '<label class="dice-setting">星光闪烁<select id="star-mode">' +
       '<option value="auto">跟随系统（' + (reduceMotion.matches ? '静止' : '开启') + '）</option>' +
-      '<option value="on">开启</option><option value="off">静止</option></select></label><p>版本 ' +
-      version + (rulesVersion(s) === version ? '' : ' · 本局沿用 v' + rulesVersion(s) + '，新局启用新版') +
-      '　·　种子 ' +
-      s.seed +
-      '　·　' +
-      difficultyNames[s.difficulty] +
-      '　·　可用航迹 ' +
-      balance(data) +
-      '</p><p>首页难度只用于新航程。简单、普通、困难的随机补给机会分别为 75%、50%、25%。每站只判一次，深空不能买油。已约定的工钱、凭证与人情另算。</p><p>体力上限 6。抵达第 2、3、5、7 站恢复 1。剩余不超过 2 点时可按 R 放弃普通机会，休息恢复 3 点。</p><p>掷出点数达到门槛即成功。失败仍扣标明的付出。必成行动不掷骰，执行成功也可能有代价。</p><p>每次抵达或中断后获得 1 点航迹。三项专长分别通过剧情考核学习。新航程里，完成货物交接或修理救援可立即获得 1 技能点，每局一次。</p><div class="actions">' +
-      (!onHome ? btn('toMenu', '返回首页') : s.end ? btn('result', '查看结局') : '') +
-      btn('awards', '成就') + btn('manage', '剧情专长') + btn('loadout-next', '下局配装') +
-      (canImport(data) ? btn('transfer', '迁移旧档') : '') +
-      '</div>' +
-      '<p>点击行动或按 A / B / C / D（新检定可按 X / Y / Z）。燃料见底后只有一次行动，仍无油就中断。可以购油或核销有效凭证。船队援助和维修工单需要相应条件，每局各限一次。信用点用完仍可航行。</p>' +
-      '<h3>回放记录</h3><p>复盘不发放航迹。旧版输入保留原判定。续档码中「!」前为旧航程，之后体力从 6 点起算。</p><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2 或 v0.3 复盘码"><div class="actions">' +
+      '<option value="on">开启</option><option value="off">静止</option></select></label>' +
+      '<h3>航行提示</h3><ul><li>首页难度只影响新航程。</li>' +
+      '<li>部分港口能恢复体力。有休息选项时，可以放弃机会换取体力。撤离不会恢复体力。</li>' +
+      '<li>行动前看好成功率和代价，失败也可能有消耗。</li>' +
+      '<li>新航程中，完成货物交接或修理救援可获得技能点。</li></ul>' +
+      '<h3>回放记录</h3><p class="voyage-meta">版本 '+version+(rulesVersion(s)===version?'':' · 本局沿用 v'+rulesVersion(s))+
+      '<br>种子 '+s.seed+'</p></div><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2 或 v0.3 复盘码"><div class="actions">' +
       btn('watch', '读取复盘码') +
       (data.last ? btn('last', '上局记录') : '') +
       '</div>' + (snapshot(preferences) ? '<h3>新模拟航程</h3>' : '<h3>重新出发</h3><p>重开将替换当前进度，已获得的航迹与专长保留。</p>') + '<input id="seed" aria-label="航程种子" inputmode="numeric" maxlength="10" value="' +

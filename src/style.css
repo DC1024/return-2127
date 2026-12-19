@@ -461,3 +461,11 @@ svg.earth-light{height:48px;width:48px;flex:none;stroke:none}
 .intercept-warning{color:#ff8080;font-weight:700}
 [data-theme=day] .intercept-warning{color:#a31c29}
 #training-notice:not(:empty){position:absolute;inset:0 42px 0 0;display:flex;align-items:center;background:inherit;color:var(--amber);font-size:14px;line-height:1.35;pointer-events:none}
+.voyage-settings h3{margin:1.3em 0 .6em}
+.voyage-settings ul{padding-left:1.3em;line-height:1.65}
+.voyage-settings li+li{margin-top:.45em}
+.voyage-settings .voyage-meta{font-size:14px;color:var(--muted)}
+.voyage-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:10px}
+.voyage-actions button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding-inline:6px}
+.voyage-settings .dice-setting{flex-wrap:wrap}
+.voyage-settings select{max-width:100%}

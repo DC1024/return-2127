@@ -7,7 +7,7 @@ account='return2127.account.v1'
 def profile(total,level):
     return dict(levels=[level,0,0],paid={f'{i:032x}':0 for i in range(total)},reviews=[],trained=0,hints=0,last=-1,offers='')
 def page(width,code='',total=0,level=0):
-    p=b.new_page(offline=True,is_mobile=True,has_touch=True,viewport=dict(width=width,height=640),reduced_motion='reduce')
+    p=b.new_page(offline=True,is_mobile=width<700,has_touch=width<700,viewport=dict(width=width,height=640),reduced_motion='reduce')
     p.set_default_timeout(5000)
     values={account:json.dumps(profile(total,level)),'return2127.diceMotion':'instant'}
     if code:
@@ -15,7 +15,7 @@ def page(width,code='',total=0,level=0):
         values['return2127.'+v]=json.dumps(dict(version=v,code=code,owned=0,started=True,intro=False,mute=True,runId='a'*32))
     p.add_init_script("if(!localStorage.length)for(const [k,v] of Object.entries("+json.dumps(values)+"))localStorage.setItem(k,v)")
     p.goto(url)
-    p.tap('#resume' if code else '#loadout')
+    (p.tap if width<700 else p.click)('#resume' if code else '#loadout')
     return p
 def warning(p,scope,n=1):
     items=p.locator(scope+' .intercept-warning')
@@ -87,4 +87,25 @@ with sync_playwright() as w:
         assert balance(p)==[0,0,0]
         p.close()
         print('PASS interception and training',width)
+    for width in [320,393,1280]:
+        p=page(width,'0.3.10/20/0/0/1/0000024--/C-ABB-BAB-B')
+        hit=p.tap if width<700 else p.click
+        p.wait_for_timeout(500)
+        hit('#settings')
+        panel=p.locator('#panel')
+        info=panel.inner_text()
+        assert '本局难度' in info and '本局沿用 v0.3.10' in info and '每站只判' not in info
+        assert info.index('航行日志')<info.index('航行提示')
+        assert panel.evaluate("e=>e.scrollWidth<=e.clientWidth && [...e.querySelectorAll('.voyage-actions button')].every(b=>b.scrollWidth<=b.clientWidth && b.offsetHeight>=44)")
+        hit('#theme')
+        assert p.locator('.intercept-warning').first.evaluate("e=>getComputedStyle(e).color")=='rgb(163, 28, 41)'
+        hit('#sound')
+        p.select_option('#dice-mode','full')
+        p.select_option('#star-mode','off')
+        hit('#loadout-next')
+        hit('[data-nav-plus="1"]')
+        p.locator('#training-notice',has_text='还差 1 点').wait_for()
+        assert p.locator('#training-notice').evaluate("e=>e.scrollHeight<=e.clientHeight")
+        p.close()
+        print('PASS settings',width)
     b.close()
