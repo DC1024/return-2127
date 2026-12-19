@@ -50,8 +50,8 @@ export function navigationActions(s: State): Partial<Record<TrialKey, Action>> {
     return result
   }
   if (s.id === 'CAR-07' && has(s, 'navEcho')) {
-    return { V: { text: '交出回波记录，核验备用入口（消耗记录，无需检定）。',
-      result: '值班员对上三段重播的间隔，划掉那条假航线。她收走记录，替我打开备用闸口。',
+    return { V: { text: kit.equipped === 'E' ? '使用回声记录匣，提交核验记录（消耗记录，无需检定）。' : '交出回波记录，核验备用入口（消耗记录，无需检定）。',
+      result: kit.equipped === 'E' ? '回声记录匣把三段间隔留成可核对的交接凭据。值班员收下记录，打开安全交接路线。' : '值班员对上三段重播的间隔，划掉那条假航线。她收走记录，替我打开备用闸口。',
       remove: ['navEcho'], flags: ['navEchoUsed'] } }
   }
   if (s.id === 'CAR-07' && kit.equipped === 'W' && !has(s, 'navTransferTried')) {
