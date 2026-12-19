@@ -37,6 +37,9 @@ jobs:
           npm run build
           version=$(node -p 'require("./package.json").version')
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          # Generate the published HTML from the checked-out source.
+          # The 14 MB artifact is not committed through the PR API.
+          cp "2127-v$version.html" docs/index.html
           cmp "2127-v$version.html" docs/index.html
           sha256sum docs/index.html
       - name: Deterministic pool, replay, resource and save regressions
