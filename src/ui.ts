@@ -339,10 +339,21 @@ const intro = [
     body: father + '\n录音里，锅盖轻轻响了一下。我把这一段倒回去，又听了一遍。',
   },
 ]
+const atWorkshop=(g:State)=>!!g.storyGrowth && g.id==='EXL-04' && g.station===3 && !g.end
+const pumpKey=(key:string)=>key==='i' || key==='j'
+function pumpScene() {
+  return atWorkshop(s) && !data.pumpDeferred && tasks(s).some(t=>pumpKey(t.key) && t.cost<=energy(s))
+}
+function taskButton(t:ReturnType<typeof tasks>[number],g:State) {
+  const short=t.cost>energy(g)
+  return '<button class="secondary conversation" data-task="'+t.key+'" '+
+    (short?'disabled':'')+'>'+t.label+(short?' · 体力不足，需 '+t.cost+' 点，当前 '+energy(g)+' 点':
+    t.cost?' · 体力 −'+t.cost:'')+'</button>'
+}
 function dialogue(g:State) {
   const last=g.history.at(-1)
-  const result=last?.id==='LOG' && !last.arrival ? last : undefined
-  const available=tasks(g)
+  const result=last?.id==='LOG' && !last.arrival && !(atWorkshop(g) && pumpKey(last.key)) ? last : undefined
+  const available=tasks(g).filter(t=>!atWorkshop(g) || !pumpKey(t.key))
   if (whitePier(g)) {
     const reply=(key:string)=>result?.key===key
       ? '<p class="work-result" role="status">'+result.result+'</p>' : ''
@@ -357,26 +368,10 @@ function dialogue(g:State) {
   }
   if (!available.length && !result) return ''
   const repair=available.some(t=>t.key==='i') && available.some(t=>t.key==='j')
-  const rows=available.map(t=>{
-    const short=t.cost>energy(g)
-    return '<button class="secondary conversation" data-task="'+t.key+'" '+
-      (short?'disabled':'')+'>'+t.label+(short?' · 体力不足，需 '+t.cost+' 点，当前 '+energy(g)+' 点':
-      t.cost?' · 体力 −'+t.cost:'')+'</button>'
-  })
-  const workshop=g.id==='EXL-04' && g.station===3
-  const receipt=result && ((g.id==='EXL-02' && result.key==='d') ||
-    (workshop && (result.key==='i' || result.key==='j')))
+  const rows=available.map(t=>taskButton(t,g))
+  const receipt=g.id==='EXL-02' && result?.key==='d'
     ? '<p class="work-result pump-receipt" role="status"><b>故障泵 · 检修记录</b>'+result.result+'</p>' : ''
   if (receipt && !available.length) return receipt
-  if (workshop && repair) {
-    const pump=rows.filter((_,i)=>['i','j'].includes(available[i].key))
-    const other=rows.filter((_,i)=>!['i','j'].includes(available[i].key))
-    const update=result?'<p class="work-result" role="status">'+result.result+'</p>':''
-    return update+'<section class="station-work workshop"><h2>外环矿站 · 修理坞</h2>'+
-      '<p>登船前，修理坞还有一张空工作台。先前答应修的泵，可以在这里试机。两种办法选一种，也可以直接去接驳口。</p>'+
-      pump.join('')+'</section>'+(other.length?'<section class="station-work"><h2>站内操作</h2>'+other.join('')+'</section>':'')+
-      '<h2 class="route-heading">接驳口 · 选择路线</h2>'
-  }
   if (result && !receipt) rows.splice(workIndex,0,'<p class="work-result" role="status">'+result.result+'</p>')
   return receipt+'<section class="station-work"><h2>站内操作</h2>'+
     (repair?'<p>两种换阀办法任选一种。</p>':'')+rows.join('')+
@@ -452,6 +447,7 @@ function scene(
   body: string,
   controls: string,
   recap = '',
+  standalone = false,
 ) {
   const art = $('art') as HTMLCanvasElement
   art.setAttribute(
@@ -478,8 +474,8 @@ function scene(
     '</h1></div></div><p id="story">' +
     body +
     '</p>' +
-    (s.storyGrowth && !data.intro && dreamFrame<0 ? dialogue(s) : '') + controls
-  if (!data.intro) verdict()
+    (!standalone && s.storyGrowth && !data.intro && dreamFrame<0 ? dialogue(s) : '') + controls
+  if (!data.intro && !standalone) verdict()
   portrait($('face') as HTMLCanvasElement, face)
 }
 // Read the committed record only. The presentation never samples a die.
@@ -648,6 +644,14 @@ function renderCard() {
     paintReport($('finale') as HTMLCanvasElement, s.end === 'earth')
     verdict(document.querySelector<HTMLElement>('.epilogue')!)
   } else {
+    if (pumpScene()) {
+      $('content').dataset.event='pump-test'
+      const buttons=tasks(s).filter(t=>pumpKey(t.key)).map(t=>taskButton(t,s))
+      scene('dock','self','故障泵试机','外环矿站 · 修理坞',
+        '修理坞里还空着一张工作台。我把先前接下的故障泵放上去，取出替换阀。师傅指了指旁边的滤芯：「你帮我洗这几套，我就腾得出手来。」',
+        '<div class="workshop">'+buttons.join('')+btn('defer-pump','暂不试机，先去接驳口。仍可跟船。')+'</div>',prev,true)
+      return
+    }
     const card = encounter(s)
     const pause = rest(s)
     const trial = navigationActions(s)
@@ -694,11 +698,13 @@ function rewards(prior:State) {
 }
 function choose(key: string) {
   if (onHome || rolling || dreamFrame >= 0 || data.intro || s.end || panel.open) return
+  if (pumpScene()) return
   const action = actionFor(s, key)
   if (!action || !preview(s, action)) return
   const reading=pastBanner()
   const prior = s
   s = step(s, key)
+  if (!atWorkshop(s)) delete data.pumpDeferred
   rewards(prior)
   const settled = s
   const sounded = !data.mute
@@ -986,7 +992,7 @@ function settings() {
       '<li>部分港口能恢复体力。有休息选项时，可以放弃机会换取体力。撤离不会恢复体力。</li>' +
       '<li>行动前看好成功率和代价，失败也可能有消耗。</li>' +
       '<li>新航程中，完成货物交接或修理救援可获得技能点。</li></ul>' +
-      '<h3>回放记录</h3><p class="voyage-meta">版本 '+version+'-r2'+(rulesVersion(s)===version?'':' · 本局沿用 v'+rulesVersion(s))+
+      '<h3>回放记录</h3><p class="voyage-meta">版本 '+version+'-r3'+(rulesVersion(s)===version?'':' · 本局沿用 v'+rulesVersion(s))+
       '<br>种子 '+s.seed+'</p></div><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2 或 v0.3 复盘码"><div class="actions">' +
       btn('watch', '读取复盘码') +
       (data.last ? btn('last', '上局记录') : '') +
@@ -1024,6 +1030,7 @@ function start(seed: number) {
   }
   frame = 0
   dreamFrame = -1
+  delete data.pumpDeferred
   data.awards = []
   data.started = true
   unlockNotice = ''
@@ -1074,7 +1081,7 @@ document.addEventListener('click', (e) => {
   committedClick =
     !!button.dataset.key || !!button.dataset.task ||
     !!button.dataset.learn ||
-    ['begin', 'resume', 'skip', 'advance', 'depart', 'new', 'confirm', 'import'].includes(button.id)
+    ['defer-pump', 'begin', 'resume', 'skip', 'advance', 'depart', 'new', 'confirm', 'import'].includes(button.id)
   if (e.isTrusted && (button.id === 'sound' ? data.mute : !data.mute)) unlock()
   if (button.dataset.key) {
     choose(button.dataset.key)
@@ -1093,8 +1100,17 @@ document.addEventListener('click', (e) => {
     }
     return
   }
+  if (button.id==='defer-pump' && !onHome && !panel.open && !rolling && pumpScene()) {
+    const reading=pastBanner()
+    data.pumpDeferred=true
+    show()
+    positionCard(reading)
+    return
+  }
   if (button.dataset.task && !onHome && !rolling && !data.intro && dreamFrame<0 && (s.storyGrowth ? !panel.open : panel.open) && !button.disabled) {
     const prior=s
+    const fromDock=pumpScene()
+    const reading=fromDock && pastBanner()
     const workTop=button.getBoundingClientRect().top
     workIndex=Array.from(document.querySelectorAll('.station-work [data-task]')).indexOf(button)
     button.disabled=true
@@ -1102,7 +1118,12 @@ document.addEventListener('click', (e) => {
     panel.close()
     rewards(prior)
     if (!s.storyGrowth && !unlockNotice) unlockNotice=s.recap
+    if (fromDock) unlockNotice='故障泵试机完成。'+unlockNotice
     show()
+    if (fromDock) {
+      positionCard(reading)
+      return
+    }
     if (s.storyGrowth) {
       const result=$('content').querySelector<HTMLElement>('.work-result')
       if (result) {

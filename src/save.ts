@@ -5,6 +5,8 @@ import { version as classic, priorVersion, getSkills, price } from './model.ts'
 import type { State } from './model.ts'
 
 export type Save = {
+  // Presentation cursor only. Never part of the journey or replay.
+  pumpDeferred?: true
   runId?: string
   awards?: number[]
   game: State
@@ -81,6 +83,7 @@ function restore(raw: Record<string, unknown>): Save {
   const imported = ['0.1.1', '0.1.2', '0.1.3', '0.1.4'].find((x) => x === raw.imported)
   return {
     game,
+    pumpDeferred: raw.pumpDeferred===true && game.id==="EXL-04" && game.station===3 ? true : undefined,
     runId: typeof raw.runId === 'string' && /^[a-f0-9]{32}$/.test(raw.runId) ? raw.runId : undefined,
     awards: Array.isArray(raw.awards) ? raw.awards.filter(i => Number.isInteger(i) && i >= 0 && i < 7) : [],
     owned,
@@ -130,6 +133,7 @@ export function save(s: Save) {
   try {
     if (s.game.simulation || protect || localStorage.getItem(name) !== lastWritten) return false
     const text = JSON.stringify({
+      pumpDeferred: s.pumpDeferred,
       runId: s.runId,
       awards: s.awards,
       version: rulesVersion(s.game),

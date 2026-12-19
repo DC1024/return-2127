@@ -60,16 +60,58 @@ with sync_playwright() as pw:
     for seed,path in [(4,'B-BCBC-dAAB-'),(16,'B-CCBC-dCBC-')]:
         for key in ['','i','j']:
             p=open_game(320 if seed==4 else 393,seed,path)
-            assert p.locator('.workshop').count()==1
-            assert p.locator('#choices [data-key]').count()>=3
-            if key:
-                p.tap('[data-task='+key+']')
-                assert not p.locator('.workshop').count() and p.is_visible('.pump-receipt')
-                p.wait_for_timeout(600)
+            def saved():
+                return p.evaluate("JSON.parse(localStorage['return2127.0.3.11'])")
+            def paid():
+                return p.evaluate("Object.keys(JSON.parse(localStorage['return2127.account.v1']||'{}').paid||{}).length")
+            def resources():
+                return [p.inner_text('#'+name+' b') for name in ('fuel','energy','money')]
+            def resume():
+                p.reload()
+                p.click('#resume')
+            before=resources()
+            original=saved()['code']
+            assert p.locator('.workshop button').count()==3
+            assert p.locator('[data-key]').count()==0 and '弥禾' not in p.inner_text('#content')
+            for k in 'abcr':
+                p.keyboard.press(k)
+            assert saved()['code']==original
+            resume()
+            assert p.get_attribute('#content','data-event')=='pump-test'
+            assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            if key=='j':
+                p.focus('[data-task=j]')
+                p.keyboard.press('Enter')
+            else:
+                p.tap('[data-task=i]' if key else '#defer-pump')
+            before[1]=str(int(before[1])-int(key=='i'))
+            for _ in range(2):
+                assert p.get_attribute('#content','data-event')=='EXL-04'
+                assert '空出来的那张铺位' in p.inner_text('#content')
+                assert not p.locator('.workshop,.pump-receipt,[data-task=i],[data-task=j]').count()
+                assert p.locator('#choices [data-key]').count()>=3
+                assert saved()['code']==original+key and resources()==before
+                assert paid()==int(bool(key))
+                resume()
             p.tap('[data-key=A]')
             assert p.get_attribute('#content','data-event')!='EXL-04'
-            assert not p.locator('.pump-receipt').count()
+            assert saved()['code']==original+key+'A' and not saved().get('pumpDeferred')
+            assert paid()==int(bool(key))
+            after=(resources(),p.inner_text('#story'),saved()['code'])
             p.close()
+            if os.getenv('R2_HTML'):
+                p=open_game(320 if seed==4 else 393,seed,path,dest=Path(os.environ['R2_HTML']).resolve().as_uri())
+                if key:
+                    p.tap('[data-task='+key+']')
+                p.tap('[data-key=A]')
+                assert after==(resources(),p.inner_text('#story'),saved()['code'])
+                p.close()
+            print('PASS workshop',seed,key or 'skip')
+    for path in ['B-BCBC-AAB-', 'B-BCBC-dAAB-i','B-BCBC-dAAB-j']:
+        p=open_game(320,4,path)
+        assert p.get_attribute('#content','data-event')=='EXL-04'
+        assert not p.locator('.workshop,.pump-receipt').count() and not paid()
+        p.close()
     p=open_game(320,4,'B-BCBC-')
     p.tap('[data-task=d]')
     assert p.is_visible('.pump-receipt') and '站内操作' not in p.inner_text('#content')
