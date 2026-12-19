@@ -136,8 +136,12 @@ with sync_playwright() as pw:
                 assert p.locator('header #money + #skills').count()==1
                 money=p.locator('#money').bounding_box()
                 skills=p.locator('#skills').bounding_box()
-                assert money['x']+money['width']<=skills['x']
-                assert abs(money['y']+money['height']/2-skills['y']-skills['height']/2)<2
+                if width<=440:
+                    assert money['y']+money['height']<=skills['y']
+                    assert p.locator('header .stat svg:visible').count()==3
+                else:
+                    assert money['x']+money['width']<=skills['x']
+                    assert abs(money['y']+money['height']/2-skills['y']-skills['height']/2)<2
                 assert p.locator('#status').bounding_box()['y']<p.locator('article').bounding_box()['y']
                 assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
             def status(station,turn):

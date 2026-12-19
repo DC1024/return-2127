@@ -375,7 +375,7 @@ const mobile=matchMedia('(max-width:760px),(max-height:500px)')
 const banner=document.querySelector<HTMLElement>('.scene')!
 const restoreBanner=$('banner-back')
 let readingMode=false
-let intent=0, finger=0, lastY=0
+let intent=0, finger=0
 function resetReading() {
   readingMode=false
   intent=0
@@ -385,7 +385,6 @@ function resetReading() {
 function scrollIntent(direction:number) {
   if (panel.open || onHome || !mobile.matches || rolling) return
   intent=Math.sign(direction)
-  lastY=scrollY
 }
 window.addEventListener('touchstart',e=>{finger=e.touches[0].clientY;intent=0},{passive:true})
 window.addEventListener('touchmove',e=>{
@@ -401,10 +400,9 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('scroll',()=>{
   if (!intent || panel.open || onHome || !mobile.matches || rolling || s.end) return
   const edge=banner.getBoundingClientRect().bottom
-  if (intent>0 && scrollY>lastY && !banner.classList.contains('folded') &&
+  if (intent>0 && !banner.classList.contains('folded') &&
       edge<=compact.getBoundingClientRect().bottom+8) readingMode=true
-  if (intent<0 && scrollY<lastY && edge>compact.getBoundingClientRect().bottom+28) resetReading()
-  lastY=scrollY
+  if (intent<0 && (edge>compact.getBoundingClientRect().bottom+28 || (scrollY===0 && !restoreBanner.hidden))) resetReading()
 },{passive:true})
 restoreBanner.onclick=()=>{
   resetReading()
@@ -420,7 +418,7 @@ function pastBanner() {
 function positionCard(reading:boolean) {
   intent=0
   const content=$('content')
-  const offset=48+($('award-notice').hidden?0:82)
+  const offset=48+($('award-notice').hidden || s.end ? 0 : 82)
   const short=reading && !s.end && content.offsetHeight<innerHeight-offset
   banner.classList.toggle('folded',short)
   restoreBanner.hidden=!short
@@ -697,7 +695,7 @@ function choose(key: string) {
     document.querySelector('header')!.inert = false
     show()
     positionCard(reading)
-    if (action.dc && (!mobile.matches || reading && s.end || innerHeight<500 && !reading && $('content').getBoundingClientRect().top>innerHeight-86)) expose('.verdict')
+    if (action.dc && (!mobile.matches || innerHeight<500 && !reading && $('content').getBoundingClientRect().top>innerHeight-86)) expose('.verdict')
     if (s.end && sounded && !data.mute) {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (settled === s && !data.mute && !document.hidden) void finish(s.end === 'earth')
@@ -711,7 +709,10 @@ function choose(key: string) {
     persist()
     document.querySelector('header')!.inert = true
     animateRoll(action.dc, reveal, action.attribute === undefined ? '' : attributes[action.attribute])
-    if (!reading) positionCard(false)
+    if (reading) {
+      banner.classList.add('folded')
+      restoreBanner.hidden=true
+    } else positionCard(false)
     if (innerHeight<500 && !reading) expose('.rolling')
   } else reveal()
 }

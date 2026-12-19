@@ -7,7 +7,7 @@ with sync_playwright() as w:
  def game(path,version='0.3.7',difficulty=1,width=360,seed=2127001):
   p=b.new_page(is_mobile=True,has_touch=True,viewport={'width':width,'height':688},offline=True,reduced_motion='reduce',user_agent='Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36')
   p.set_default_timeout(5000)
-  code=f'{version}/{seed}/0/0/{difficulty}/'+('0000024--/' if version in ['0.3.7','0.3.8','0.3.9'] else '')+path
+  code=f'{version}/{seed}/0/0/{difficulty}/'+('0000024--/' if version in ['0.3.7','0.3.8','0.3.9','0.3.10','0.3.11'] else '')+path
   data=dict(version=version,code=code,owned=0,started=True,intro=False,mute=True,runId='a'*32)
   p.add_init_script("if(!localStorage.length)localStorage.setItem('return2127."+version+"',JSON.stringify("+json.dumps(data)+"))")
   p.goto((Path(__file__).resolve().parents[1]/'docs/index.html').as_uri())
@@ -38,9 +38,10 @@ with sync_playwright() as w:
   assert p.is_enabled('#depart')
   assert '可跳过。独立操作' not in p.inner_text('#content')
   p.set_viewport_size({'width':width,'height':365})
-  p.evaluate('scrollTo(0,document.body.scrollHeight)')
+  p.mouse.wheel(0,1500);p.wait_for_timeout(350)
   p.wait_for_selector('#compact')
   p.tap('#depart')
+  p.wait_for_timeout(650)
   p.wait_for_selector('#compact')
   assert 38<=p.locator('#content').bounding_box()['y']<=52
   assert not p.locator('.finished-task').count()
@@ -83,7 +84,7 @@ with sync_playwright() as w:
   print('PASS station work and FRT-05, swipe, exhausted and last stamina',width,flush=True)
  for version,path,difficulty,key,title in [('0.3.2','A-CB-BBB-C-BCC-A-AB-',1,'B','底联还在'),('0.3.1','A-CB-AAC-BC-BCC--RB-CC-A',2,'A','地球的灯')]:
   p=game(path,version,difficulty)
-  p.evaluate('scrollTo(0,document.body.scrollHeight)')
+  p.mouse.wheel(0,1500);p.wait_for_timeout(350)
   p.tap('[data-key='+key+']')
   p.wait_for_selector('#award-notice .earth-light')
   assert title in p.inner_text('#award-notice')
@@ -119,6 +120,7 @@ with sync_playwright() as w:
    page.add_init_script("if(!localStorage.length)localStorage.setItem('return2127."+v+"',JSON.stringify("+json.dumps(data)+"))")
    page.goto((Path(__file__).resolve().parents[1]/'docs/index.html').as_uri())
    page.tap('#resume')
+   page.wait_for_timeout(600)
    assert page.get_attribute('#content','data-event')=='FRT-03'
    return page
   for v,energy in [('0.3.9','5'),('0.3.10','2')]:
@@ -131,19 +133,25 @@ with sync_playwright() as w:
   p=pilot('0.3.10/18/0/0/2/0300024--/B-BBBC-dACBf-iABA-mABA')
   assert '断供' in p.inner_text('[data-key=R]')
   p.tap('[data-key=R]')
+  p.wait_for_timeout(650)
   p.tap('#depart')
+  p.wait_for_timeout(650)
   assert p.get_attribute('#content','data-event')=='SOS'
   p.close()
   p=pilot('0.3.10/1/0/0/1/F002024--/C-AA-cfBBC-iB-')
   assert '叠在一起' in p.inner_text('#content')
   p.tap('[data-key=R]')
+  p.wait_for_timeout(650)
   assert '电流声' in p.inner_text('#content') and '休息' in p.inner_text('[data-key=R]')
   assert not p.locator('[data-task=o]').count()
+  p.wait_for_timeout(600)
   p.tap('[data-key=B]')
   p.wait_for_selector('[data-event=FRT-04]')
   assert '辨伪记录' in p.inner_text('body')
   p.tap('[data-key=C]')
+  p.wait_for_timeout(600)
   p.tap('#depart')
+  p.wait_for_timeout(650)
   p.tap('[data-task=p]')
   assert '辨频仪' in p.inner_text('body')
   p.close()
