@@ -83,7 +83,7 @@ with sync_playwright() as pw:
                 p.focus('[data-task=j]')
                 p.keyboard.press('Enter')
             else:
-                p.tap('[data-task=i]' if key else '#defer-pump')
+                p.tap('[data-task=i]' if key else '#defer-work')
             before[1]=str(int(before[1])-int(key=='i'))
             for _ in range(2):
                 assert p.get_attribute('#content','data-event')=='EXL-04'
@@ -95,7 +95,7 @@ with sync_playwright() as pw:
                 resume()
             p.tap('[data-key=A]')
             assert p.get_attribute('#content','data-event')!='EXL-04'
-            assert saved()['code']==original+key+'A' and not saved().get('pumpDeferred')
+            assert saved()['code']==original+key+'A' and not p.locator('.workshop').count()
             assert paid()==int(bool(key))
             after=(resources(),p.inner_text('#story'),saved()['code'])
             p.close()
@@ -109,12 +109,15 @@ with sync_playwright() as pw:
             print('PASS workshop',seed,key or 'skip')
     for path in ['B-BCBC-AAB-', 'B-BCBC-dAAB-i','B-BCBC-dAAB-j']:
         p=open_game(320,4,path)
+        if p.is_visible('#defer-work'):
+            assert p.is_visible('[data-task=u]')
+            p.tap('#defer-work')
         assert p.get_attribute('#content','data-event')=='EXL-04'
         assert not p.locator('.workshop,.pump-receipt').count() and not paid()
         p.close()
     p=open_game(320,4,'B-BCBC-')
     p.tap('[data-task=d]')
-    assert p.is_visible('.pump-receipt') and '站内操作' not in p.inner_text('#content')
+    assert '阀座裂了' in p.inner_text('#nav-notice') and '站内操作' not in p.inner_text('#content')
     p.click('#settings')
     p.click('#log')
     assert '阀座裂了' in p.inner_text('#panel')

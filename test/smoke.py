@@ -45,6 +45,9 @@ def zero_fuel(browser, engine):
                 hit('#confirm')
             if p.locator('#skip').count(): hit('#skip')
             for k in inputs:
+                if p.is_visible('#defer-work'):
+                    assert not p.locator('[data-key],#depart').count()
+                    hit('#defer-work')
                 if k=='-': p.click('#depart')
                 else: p.keyboard.press(k.lower())
                 p.locator('.rolling').wait_for(state='detached')
@@ -86,6 +89,7 @@ def zero_fuel(browser, engine):
                 assert p.evaluate("JSON.parse(localStorage.getItem('return2127.0.2.0')).code").endswith(inputs)
         else:
             key('A' if mode=='paid' else 'B')
+            if p.is_visible('#defer-work'): hit('#defer-work')
             assert p.inner_text('#fuel b')==('3' if mode=='paid' else '2')
             assert p.inner_text('#money b')==('3' if mode=='paid' else '6')
             assert event() not in ('FAIL-01','SOS')

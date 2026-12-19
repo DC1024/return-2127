@@ -1,3 +1,4 @@
+import { stationScenes } from './stationScenes.ts'
 import { resultHTML } from './result.ts'
 import { announce, clearAwards, earthLight } from './awardNotice.ts'
 import { records, reason } from './evidence.ts'
@@ -341,45 +342,26 @@ const intro = [
     body: father + '\n录音里，锅盖轻轻响了一下。我把这一段倒回去，又听了一遍。',
   },
 ]
-const atWorkshop=(g:State)=>!!g.storyGrowth && g.id==='EXL-04' && g.station===3 && !g.end
-const pumpKey=(key:string)=>key==='i' || key==='j'
-function pumpScene() {
-  return atWorkshop(s) && !data.pumpDeferred && tasks(s).some(t=>pumpKey(t.key) && t.cost<=energy(s))
-}
+const station=()=>stationScenes(s,data.stationView)
 function taskButton(t:ReturnType<typeof tasks>[number],g:State) {
   const short=t.cost>energy(g)
   return '<button class="secondary conversation" data-task="'+t.key+'" '+
     (short?'disabled':'')+'>'+t.label+(short?' · 体力不足，需 '+t.cost+' 点，当前 '+energy(g)+' 点':
     t.cost?' · 体力 −'+t.cost:'')+'</button>'
 }
-function dialogue(g:State) {
-  const last=g.history.at(-1)
-  const result=last?.id==='LOG' && !last.arrival && !(atWorkshop(g) && pumpKey(last.key)) ? last : undefined
-  const available=tasks(g).filter(t=>!atWorkshop(g) || !pumpKey(t.key))
-  if (whitePier(g)) {
-    const reply=(key:string)=>result?.key===key
-      ? '<p class="work-result" role="status">'+result.result+'</p>' : ''
-    const line=(key:string, cue:string, label:string)=>available.some(t=>t.key===key)
-      ? '<p>'+cue+'</p><button class="choice" data-task="'+key+'"><span class="action-text">'+label+'</span>'+nextIcon+'</button>'
-      : reply(key)
-    return '<section class="pier-scene">'+
-      line('c','夏岚蹲在循环泵旁，袖口湿了一截。泵口还在往外渗水。「能帮我扶一下吗？」','过去搭把手。')+
-      line('f',has(g,'fault')?'夏岚擦了擦手，指向窗外。「看，基准灯亮了。趁船还没动，正好对一次零点。」':
-        '白栈港的基准灯扫过驾驶舱。夏岚朝导航仪扬了扬下巴。「这儿的灯最准。」','跟夏岚校准导航零点。')+
-      (awaitingDeparture(g)?'<p>离港铃响了，船员正在收起舷梯。</p>':'')+'</section>'
-  }
-  if (!available.length && !result) return ''
-  const repair=available.some(t=>t.key==='i') && available.some(t=>t.key==='j')
-  const rows=available.map(t=>taskButton(t,g))
-  const receipt=g.id==='EXL-02' && result?.key==='d'
-    ? '<p class="work-result pump-receipt" role="status"><b>故障泵 · 检修记录</b>'+result.result+'</p>' : ''
-  if (receipt && !available.length) return receipt
-  if (result && !receipt) rows.splice(workIndex,0,'<p class="work-result" role="status">'+result.result+'</p>')
-  return receipt+'<section class="station-work"><h2>站内操作</h2>'+
-    (repair?'<p>两种换阀办法任选一种。</p>':'')+rows.join('')+
-    '</section><h2 class="route-heading">'+(awaitingDeparture(g)?'离港':'选择路线 · 选一项')+'</h2>'
+function showStation(prev:string) {
+  const {groups,active}=station()
+  if (!active) return false
+  const pump=active.key==='i'
+  const next=groups[(groups.indexOf(active)+1)%groups.length]
+  $('content').dataset.event=pump?'pump-test':'station-'+active.key
+  const controls=active.rows.map(t=>taskButton(t,s)).join('')+
+    (groups.length>1?btn('next-work','换一件事 · '+next.title):'')+
+    btn('defer-work',pump && s.id==='EXL-04' && s.station===3?'暂不试机，先去接驳口。仍可跟船。':'按原航程继续')
+  scene(port(s)?'dock':'night',active.face,active.title,places[s.station]+(pump?' · 修理坞':' · 途中停留'),
+    active.body,'<div class="workshop">'+controls+'</div>',prev,true)
+  return true
 }
-let workIndex=0
 const mobile=matchMedia('(max-width:760px),(max-height:500px)')
 // Only an intentional scroll changes reading mode. Alignment, dice,
 // card height changes and panel focus must not change it.
@@ -437,7 +419,8 @@ function positionCard(reading:boolean) {
   const short=reading && !s.end && content.offsetHeight<innerHeight-offset
   banner.classList.toggle('folded',short)
   restoreBanner.hidden=!short
-  const top=content.getBoundingClientRect().top + window.scrollY
+  const anchor=$('nav-notice').hidden?content:$('nav-notice')
+  const top=anchor.getBoundingClientRect().top + window.scrollY
   window.scrollTo(0,reading && !short ? Math.max(0,top-offset) : 0)
   resourceVisibility()
 }
@@ -476,7 +459,8 @@ function scene(
     '</h1></div></div><p id="story">' +
     body +
     '</p>' +
-    (!standalone && s.storyGrowth && !data.intro && dreamFrame<0 ? dialogue(s) : '') + controls
+    controls + (!standalone && !data.intro && dreamFrame<0 && station().groups.length
+      ? btn('return-work','回到本站办理') : '')
   if (!data.intro && !standalone) verdict()
   portrait($('face') as HTMLCanvasElement, face)
 }
@@ -606,6 +590,7 @@ function renderCard() {
     }, 5000)
     return
   }
+  if (!s.end && showStation(prev)) return
   if (s.pendingLeg) {
     scene(
       port(s) ? 'dock' : 'night',
@@ -646,14 +631,6 @@ function renderCard() {
     paintReport($('finale') as HTMLCanvasElement, s.end === 'earth')
     verdict(document.querySelector<HTMLElement>('.epilogue')!)
   } else {
-    if (pumpScene()) {
-      $('content').dataset.event='pump-test'
-      const buttons=tasks(s).filter(t=>pumpKey(t.key)).map(t=>taskButton(t,s))
-      scene('dock','self','故障泵试机','外环矿站 · 修理坞',
-        '修理坞里还空着一张工作台。我把先前接下的故障泵放上去，取出替换阀。师傅指了指旁边的滤芯：「你帮我洗这几套，我就腾得出手来。」',
-        '<div class="workshop">'+buttons.join('')+btn('defer-pump','暂不试机，先去接驳口。仍可跟船。')+'</div>',prev,true)
-      return
-    }
     const card = encounter(s)
     const pause = rest(s)
     const trial = navigationActions(s)
@@ -700,13 +677,13 @@ function rewards(prior:State) {
 }
 function choose(key: string) {
   if (onHome || rolling || dreamFrame >= 0 || data.intro || s.end || panel.open) return
-  if (pumpScene()) return
+  if (station().active) return
   const action = actionFor(s, key)
   if (!action || !preview(s, action)) return
   const reading=pastBanner()
   const prior = s
   s = step(s, key)
-  if (!atWorkshop(s)) delete data.pumpDeferred
+  if (s.station!==prior.station) delete data.stationView
   rewards(prior)
   const settled = s
   const sounded = !data.mute
@@ -994,7 +971,7 @@ function settings() {
       '<li>部分港口能恢复体力。有休息选项时，可以放弃机会换取体力。撤离不会恢复体力。</li>' +
       '<li>行动前看好成功率和代价，失败也可能有消耗。</li>' +
       '<li>新航程中，完成货物交接或修理救援可获得技能点。</li></ul>' +
-      '<h3>回放记录</h3><p class="voyage-meta">版本 '+version+'-r4'+(rulesVersion(s)===version?'':' · 本局沿用 v'+rulesVersion(s))+
+      '<h3>回放记录</h3><p class="voyage-meta">版本 '+version+'-r5'+(rulesVersion(s)===version?'':' · 本局沿用 v'+rulesVersion(s))+
       '<br>种子 '+s.seed+'</p></div><input id="replay" aria-label="输入复盘码" placeholder="粘贴 v0.2 或 v0.3 复盘码"><div class="actions">' +
       btn('watch', '读取复盘码') +
       (data.last ? btn('last', '上局记录') : '') +
@@ -1032,7 +1009,7 @@ function start(seed: number) {
   }
   frame = 0
   dreamFrame = -1
-  delete data.pumpDeferred
+  delete data.stationView
   data.awards = []
   data.started = true
   unlockNotice = ''
@@ -1083,7 +1060,7 @@ document.addEventListener('click', (e) => {
   committedClick =
     !!button.dataset.key || !!button.dataset.task ||
     !!button.dataset.learn ||
-    ['defer-pump', 'begin', 'resume', 'skip', 'advance', 'depart', 'new', 'confirm', 'import'].includes(button.id)
+    ['defer-work', 'return-work', 'next-work', 'begin', 'resume', 'skip', 'advance', 'depart', 'new', 'confirm', 'import'].includes(button.id)
   if (e.isTrusted && (button.id === 'sound' ? data.mute : !data.mute)) unlock()
   if (button.dataset.key) {
     choose(button.dataset.key)
@@ -1102,45 +1079,34 @@ document.addEventListener('click', (e) => {
     }
     return
   }
-  if (button.id==='defer-pump' && !onHome && !panel.open && !rolling && pumpScene()) {
+  if (['defer-work','return-work','next-work'].includes(button.id) && !onHome && !panel.open && !rolling) {
+    const {groups,active}=station()
+    if (!groups.length) return
     const reading=pastBanner()
-    data.pumpDeferred=true
+    if (button.id==='defer-work') {
+      data.stationView={station:s.station,hidden:groups.map(g=>g.token)}
+    } else {
+      const next=active?groups[(groups.indexOf(active)+1)%groups.length]:groups[0]
+      data.stationView={station:s.station,hidden:data.stationView?.hidden??[],focus:next.key}
+    }
     show()
     positionCard(reading)
     return
   }
   if (button.dataset.task && !onHome && !rolling && !data.intro && dreamFrame<0 && (s.storyGrowth ? !panel.open : panel.open) && !button.disabled) {
     const prior=s
-    const fromDock=pumpScene()
-    const reading=fromDock && pastBanner()
-    const workTop=button.getBoundingClientRect().top
-    workIndex=Array.from(document.querySelectorAll('.station-work [data-task]')).indexOf(button)
+    const reading=pastBanner()
+    const key=button.dataset.task
+    if (s.storyGrowth && !station().active?.rows.some(t=>t.key===key && t.cost<=energy(s))) return
     button.disabled=true
-    s=step(s,button.dataset.task)
+    s=step(s,key)
+    if (data.stationView) delete data.stationView.focus
     panel.close()
     rewards(prior)
-    if (!s.storyGrowth && !unlockNotice) unlockNotice=s.recap
-    if (fromDock) unlockNotice='故障泵试机完成。'+unlockNotice
+    if (s.storyGrowth) unlockNotice=s.recap+' '+unlockNotice
+    else if (!unlockNotice) unlockNotice=s.recap
     show()
-    if (fromDock) {
-      positionCard(reading)
-      return
-    }
-    if (s.storyGrowth) {
-      const result=$('content').querySelector<HTMLElement>('.work-result')
-      if (result) {
-        if (!reduceMotion.matches) {
-          const flash=document.createElement('span')
-          flash.className='work-flash'
-          flash.textContent='✓ 已完成'
-          result.prepend(flash)
-          window.setTimeout(()=>flash.remove(),950)
-        }
-        intent=0
-        window.scrollBy(0,result.getBoundingClientRect().top-workTop)
-        resourceVisibility()
-      }
-    }
+    if (s.storyGrowth) positionCard(reading)
     return
   }
   if (button.dataset.review) {
@@ -1281,10 +1247,11 @@ document.addEventListener('click', (e) => {
       if (readingMode) positionCard(true)
       break
     case 'depart':
-      if (awaitingDeparture(s) && !panel.open) {
+      if (awaitingDeparture(s) && !panel.open && !station().active) {
         const reading=pastBanner()
         const before = s
         s = depart(s)
+        delete data.stationView
         rewards(before)
         if (s.station === 4 && dream(s)) dreamFrame = 0
         show()

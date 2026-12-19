@@ -18,6 +18,7 @@ with sync_playwright() as pw:
             p.keyboard.press(key)
     def play(path):
         for key in path:
+            if p.is_visible('#defer-work'): p.click('#defer-work')
             p.click('#depart' if key == '-' else '[data-key='+key+']')
             p.locator('.rolling').wait_for(state='detached')
     def saved():

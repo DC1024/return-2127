@@ -35,6 +35,7 @@ with sync_playwright() as w:
             p=page(width,code)
             assert not p.locator('.intercept-warning').count()
             p.wait_for_timeout(500)
+            if p.is_visible('#defer-work'):p.tap('#defer-work')
             p.tap('[data-key=B]')
             warning(p,scope)
             if v=='0.3.6':

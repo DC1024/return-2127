@@ -28,6 +28,7 @@ with sync_playwright() as pw:
         hit('#skip')
         seen = set()
         for key in sequence:
+            if page.is_visible('#defer-work'): page.click('#defer-work')
             if mobile:
                 # Intentionally distinct taps, not a double tap through re-rendered controls.
                 page.wait_for_timeout(550)

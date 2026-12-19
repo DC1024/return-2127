@@ -1,3 +1,4 @@
+import { restoreView, type StationView } from './stationScenes.ts'
 import type { NavSkill } from './progression.ts'
 import { replay as decodeOld } from './legacy/rules.ts'
 import { code, fresh, replay, version, iceVersion, feedbackVersion, mobileVersion, firstStoryVersion, manualVersion, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous as diceVersion, rulesVersion } from './journey.ts'
@@ -6,7 +7,7 @@ import type { State } from './model.ts'
 
 export type Save = {
   // Presentation cursor only. Never part of the journey or replay.
-  pumpDeferred?: true
+  stationView?: StationView
   runId?: string
   awards?: number[]
   game: State
@@ -83,7 +84,8 @@ function restore(raw: Record<string, unknown>): Save {
   const imported = ['0.1.1', '0.1.2', '0.1.3', '0.1.4'].find((x) => x === raw.imported)
   return {
     game,
-    pumpDeferred: raw.pumpDeferred===true && game.id==="EXL-04" && game.station===3 ? true : undefined,
+    stationView: restoreView(raw.stationView,game) ??
+      (raw.pumpDeferred===true && game.id==='EXL-04' && game.station===3 ? {station:3,hidden:['i0','i1']} : undefined),
     runId: typeof raw.runId === 'string' && /^[a-f0-9]{32}$/.test(raw.runId) ? raw.runId : undefined,
     awards: Array.isArray(raw.awards) ? raw.awards.filter(i => Number.isInteger(i) && i >= 0 && i < 7) : [],
     owned,
@@ -133,7 +135,7 @@ export function save(s: Save) {
   try {
     if (s.game.simulation || protect || localStorage.getItem(name) !== lastWritten) return false
     const text = JSON.stringify({
-      pumpDeferred: s.pumpDeferred,
+      stationView: s.stationView,
       runId: s.runId,
       awards: s.awards,
       version: rulesVersion(s.game),

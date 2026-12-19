@@ -22,6 +22,7 @@ with sync_playwright() as w:
   session.detach()
  for width in [320,393]:
   p=game('C-ABB-BA','0.3.11',width=width,seed=20)
+  p.tap('#defer-work')
   p.wait_for_timeout(500)
   assert p.locator('header .stat svg:visible').count()==3
   assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
@@ -34,6 +35,8 @@ with sync_playwright() as w:
   p.tap('#settings')
   p.tap('#close')
   p.tap('#depart')
+  p.wait_for_timeout(600)
+  if p.is_visible('#defer-work'):p.tap('#defer-work')
   p.wait_for_selector('#compact')
   assert 40<=p.locator('#content').bounding_box()['y']<=52
   p.mouse.wheel(0,-1500)
@@ -41,6 +44,7 @@ with sync_playwright() as w:
   assert p.is_visible('#settings') and p.is_visible('.scene')
   p.close()
   p=game('C-ABB-BA','0.3.11',width=width,seed=20)
+  p.tap('#defer-work')
   p.wait_for_timeout(500)
   swipe(p)
   p.tap('[data-key=B]')
@@ -52,15 +56,20 @@ with sync_playwright() as w:
   for path in ['', 'cf','fc']:
    p=game('A-CA-AAA','0.3.11',width=width,seed=31)
    p.wait_for_timeout(450)
-   assert '渗水' in p.inner_text('#content') and '基准灯' in p.inner_text('#content')
+   assert '渗水' in p.inner_text('#content') and not p.locator('#depart').count()
+   if not path:p.tap('#defer-work')
+   if path=='fc':p.tap('#next-work')
    assert '站内操作' not in p.inner_text('#content')
    for k in path:
+    p.wait_for_timeout(550)
     target=p.locator('[data-task='+k+']')
     if path=='cf':target.press('Enter')
     else:target.tap()
     assert target.count()==0
+   p.wait_for_timeout(550)
    assert '准备离港' in p.inner_text('#depart')
    p.tap('#depart')
+   if p.is_visible('#defer-work'):p.tap('#defer-work')
    assert p.get_attribute('#content','data-event')=='RES-04'
    assert p.evaluate("JSON.parse(localStorage.getItem('return2127.0.3.11')).code").endswith('AAA'+path+'-')
    assert not p.locator('.pier-scene').count()

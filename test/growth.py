@@ -30,6 +30,7 @@ with sync_playwright() as pw:
                 if p.is_visible('#field'): p.click('#field')
                 p.click('[data-task="'+key+'"]')
             else:
+                if p.is_visible('#defer-work'): p.click('#defer-work')
                 p.click('#depart' if key=='-' else '[data-key='+key+']')
             p.locator('.rolling').wait_for(state='detached')
     def begin():

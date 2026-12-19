@@ -23,6 +23,7 @@ with sync_playwright() as pw:
         p.click('#begin')
         p.click('#skip')
         for k in seq:
+            if p.is_visible('#defer-work'): p.click('#defer-work')
             assert not p.locator('.report').count()
             if k == '-':
                 p.click('#depart')

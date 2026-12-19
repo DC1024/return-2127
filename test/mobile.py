@@ -29,10 +29,12 @@ with sync_playwright() as w:
   p=game('A-CA-AAA','0.3.8',width=width,seed=31)
   assert [p.inner_text('#'+k+' b') for k in ['fuel','energy','money']]==['3','2','10']
   assert not p.is_visible('#compact')
+  p.tap('#next-work')
   for key in 'fc':
+   p.wait_for_timeout(550)
    p.tap('[data-task='+key+']')
    assert not p.locator('[data-task='+key+']').count()
-   assert p.locator('.work-result').is_visible()
+   assert p.is_visible('#nav-notice')
   assert '下一跳｜净耗 1 格' in p.inner_text('.forecast')
   assert '未知' not in p.inner_text('.forecast')
   assert p.is_enabled('#depart')
@@ -42,6 +44,7 @@ with sync_playwright() as w:
   p.wait_for_selector('#compact')
   p.tap('#depart')
   p.wait_for_timeout(650)
+  if p.is_visible('#defer-work'):p.tap('#defer-work')
   p.wait_for_selector('#compact')
   assert 38<=p.locator('#content').bounding_box()['y']<=52
   assert not p.locator('.finished-task').count()
@@ -55,17 +58,11 @@ with sync_playwright() as w:
   p.close()
   for path,energy in [('A-CA-AAAf-AAA-ABm',0),('A-CA-AAAf-AAA-AAm',1)]:
    p=game(path,width=width,seed=31)
-   assert p.get_attribute('#content','data-event')=='FRT-05'
-   swipe(p)
-   assert '体力 '+str(energy) in p.inner_text('#compact')
-   assert '成功率 60%' in p.inner_text('[data-key=A]') and 'd20' not in p.inner_text('#choices')
+   assert not p.locator('[data-key]').count()
    if energy:
-    p.locator('[data-task=n]').evaluate("e=>e.scrollIntoView({block:'center'})")
-    previous=p.locator('[data-task=n]').bounding_box()['y']
     p.tap('[data-task=n]')
     assert not p.locator('[data-task=n]').count()
-    assert '带出窄缝' in p.inner_text('.work-result')
-    assert abs(previous-p.locator('.work-result').bounding_box()['y'])<4,(previous,p.locator('.work-result').bounding_box())
+    assert '带出窄缝' in p.inner_text('#nav-notice')
     assert p.inner_text('#energy b')=='0'
     saved=p.evaluate("localStorage.getItem('return2127.0.3.11')")
     assert json.loads(saved)['code'].endswith('mn'),saved
@@ -77,6 +74,10 @@ with sync_playwright() as w:
     assert not p.locator('[data-task=n]').count()
    else:
     assert p.is_disabled('[data-task=n]') and '体力不足' in p.inner_text('[data-task=n]')
+   if p.is_visible('#defer-work'):p.tap('#defer-work')
+   assert p.get_attribute('#content','data-event')=='FRT-05'
+   swipe(p)
+   assert '成功率 60%' in p.inner_text('[data-key=A]') and 'd20' not in p.inner_text('#choices')
    assert not p.evaluate('document.documentElement.scrollWidth>innerWidth')
    p.tap('[data-key=R]')
    assert not p.locator('.work-result,.finished-task').count()
@@ -126,6 +127,7 @@ with sync_playwright() as w:
    page.goto((Path(__file__).resolve().parents[1]/'docs/index.html').as_uri())
    page.tap('#resume')
    page.wait_for_timeout(600)
+   if page.is_visible('#defer-work'): page.tap('#defer-work')
    assert page.get_attribute('#content','data-event')=='FRT-03'
    return page
   for v,energy in [('0.3.9','5'),('0.3.10','2')]:
@@ -141,6 +143,9 @@ with sync_playwright() as w:
   assert '休息不补油' in p.inner_text('[data-key=R]') and '断供' in p.inner_text('[data-key=R]')
   p.tap('[data-key=R]')
   p.wait_for_timeout(650)
+  assert p.is_enabled("[data-task=n]")
+  p.tap("#defer-work")
+  p.wait_for_timeout(550)
   p.tap('#depart')
   p.wait_for_timeout(650)
   assert p.get_attribute('#content','data-event')=='SOS'
@@ -154,12 +159,14 @@ with sync_playwright() as w:
   assert not p.locator('[data-task=o]').count()
   p.wait_for_timeout(600)
   p.tap('[data-key=B]')
+  if p.is_visible('#defer-work'):p.tap('#defer-work')
   p.wait_for_selector('[data-event=FRT-04]')
   assert '辨伪记录' in p.inner_text('body')
   p.tap('[data-key=C]')
   p.wait_for_timeout(600)
   p.tap('#depart')
   p.wait_for_timeout(650)
+  if not p.is_visible('[data-task=p]'): p.tap('#next-work')
   p.tap('[data-task=p]')
   assert '辨频仪' in p.inner_text('body')
   p.close()

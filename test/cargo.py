@@ -23,6 +23,7 @@ with sync_playwright() as pw:
         page.click('#skip')
         seen = False
         for key in sequence:
+            if page.is_visible('#defer-work'): page.click('#defer-work')
             if page.get_attribute('#content','data-event') == 'CAR-07':
                 seen = True
                 assert solution in page.inner_text('#choices')
