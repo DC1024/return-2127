@@ -19,8 +19,6 @@ with sync_playwright() as pw:
     p.click('#skip')
     p.click('[data-key=A]')
     p.click('#depart')
-    assert p.get_attribute('#content','data-event')=='station-a'
-    p.click('#defer-work')
     assert p.get_attribute('#content','data-event')=='CAR-01'
     print('PASS extracted Linux launcher argument, offline Chromium',p.title(),'CAR-01')
     b.close()

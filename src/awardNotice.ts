@@ -16,13 +16,34 @@ const queue:number[]=[]
 let timer=0
 const bar=document.getElementById('award-notice')!
 let remaining=0,started=0
+let motion:Animation | undefined
+function slide(entering:boolean, done:()=>void) {
+  if (!bar.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return done()
+  // Stay inside the six-pixel gap below the resource strip.
+  const above={opacity:0,transform:'translate(-50%, -6px)'}
+  const visible={opacity:1,transform:'translate(-50%, 0)'}
+  const animation=bar.animate(entering?[above,visible]:[visible,above], {
+    duration:entering?300:250, easing:entering?'ease-out':'ease-in-out', fill:'both',
+  })
+  motion=animation
+  animation.onfinish=()=>{
+    if (motion!==animation) return
+    motion=undefined
+    animation.cancel()
+    done()
+  }
+  if (document.hidden) animation.pause()
+}
 function resume() {
-  if (bar.hidden || document.hidden || timer) return
+  if (bar.hidden || document.hidden || timer || motion) return
   started=performance.now()
-  timer=window.setTimeout(()=>{timer=0;next()},remaining)
+  timer=window.setTimeout(()=>{timer=0;slide(false,next)},remaining)
 }
 document.addEventListener('visibilitychange',()=>{
-  if (!document.hidden) resume()
+  if (motion) {
+    if (document.hidden) motion.pause()
+    else motion.play()
+  } else if (!document.hidden) resume()
   else if (timer) {
     clearTimeout(timer)
     remaining=Math.max(0,remaining-(performance.now()-started))
@@ -35,13 +56,15 @@ function next() {
   bar.hidden=false
   bar.innerHTML=earthLight+'<div>成就解锁<strong>'+achievements[id][0]+'</strong></div>'
   remaining=5000
-  resume()
+  slide(true,resume)
 }
 export function announce(ids:number[]) {
   queue.push(...ids)
   if (bar.hidden && queue.length) next()
 }
 export function clearAwards() {
+  motion?.cancel()
+  motion=undefined
   window.clearTimeout(timer)
   timer=0
   queue.length=0
