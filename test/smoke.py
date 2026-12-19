@@ -181,8 +181,9 @@ with sync_playwright() as pw:
             open_panel('#settings')
             guard()
             if not mobile:
-                p.keyboard.press('Tab')
-                assert p.evaluate("document.activeElement.id=='theme'")
+                for target in ['log','toMenu','awards','manage','loadout-next','theme']:
+                    p.keyboard.press('Tab')
+                    assert p.evaluate("document.activeElement.id")==target,target
                 p.keyboard.press('Space')
             else: hit('#theme')
             assert p.get_attribute('html','data-theme')=='day'
