@@ -1,3 +1,5 @@
+import { miheCaseResult } from './miheExpansion.ts'
+import { reportCargoCause } from './reportCauses.ts'
 import { places } from './model.ts'
 import type { State } from './model.ts'
 
@@ -22,11 +24,20 @@ export function report(s: State, balance: number, rollLine: RegExp, difficulty: 
   const stat = (label: string, value: number | string) =>
     '<div><dt>' + label + ' </dt><dd>' + value + '</dd></div>'
   const dice = hits + misses ? '<span>掷骰　成功 ' + hits + '　失败 ' + misses + '</span>' : ''
+  const cargo = reportCargoCause(s)
+  const caseResult = miheCaseResult(s)
+  const cases = [...(caseResult ? [{choice:caseResult.cause,consequence:caseResult.effect}] : []),
+    ...(cargo ? [cargo] : [])]
+  const explanation = cases.length
+    ? '<section class="report-cause" aria-labelledby="report-cause-title"><h2 id="report-cause-title">这趟航程的选择与后果</h2>' +
+      cases.map(cause => '<div class="cause-pair"><p><strong>当时</strong> ' + cause.choice +
+        '</p><p><strong>后来</strong> ' + cause.consequence + '</p></div>').join('') + '</section>'
+    : ''
   return '<section class="report ' + (win ? 'home' : 'adrift') + '" aria-label="航程战报">' +
     '<div class="vista"><canvas id="finale" width="320" height="108" aria-hidden="true"></canvas>' +
     '<div class="dispatch"><div>航程战报　/　2127</div><h1>' + headline +
     '</h1><p>' + places[s.station] + ' · ' + reason + '</p></div></div>' +
-    '<dl>' + stat('难度', difficulty) + stat('到访站数', stops.size) +
+    explanation + '<dl>' + stat('难度', difficulty) + stat('到访站数', stops.size) +
     stat('完成事件', s.history.filter(h => !h.side).length) + stat('本局航迹', '+' + (s.traces - s.start)) +
     '</dl><div class="totals">' + dice + '<span>可用航迹 ' + balance + '</span></div></section>'
 }

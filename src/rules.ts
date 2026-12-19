@@ -1,3 +1,4 @@
+import { contactDock, contactDockTitle } from './firstContact.ts'
 import {
   version,
   priorVersion,
@@ -14,6 +15,7 @@ import {
 } from './model.ts'
 import type { State, Action, Difficulty } from './model.ts'
 import { card } from './events.ts'
+import { miheTitle } from './miheExpansion.ts'
 import { book } from './text.ts'
 import { schedule } from './schedule.ts'
 export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1): State {
@@ -148,7 +150,7 @@ export function apply(old: State, a: Action, key: string): State {
     }
   } else {
     const id = old.id
-    if (id !== 'SOS' && !a.stay) s.count++
+    if (id !== 'SOS' && !a.stay && !a.side) s.count++
     // The public evacuation shuttle does not give out a private frequency.
     const contact = old.miheArc && id === 'MAIN-01' && a.board === 'res' ? undefined : a.meet || a.board
     if (contact && !s.people.includes(contact)) s.people.push(contact)
@@ -190,7 +192,7 @@ export function apply(old: State, a: Action, key: string): State {
     }
     s.history.push({
       id,
-      title: book[id]?.title || '断供接管',
+      title: id === contactDock ? contactDockTitle : book[id]?.title || miheTitle(id) || '断供接管',
       ...(a.side ? { side: true as const } : {}),
       key,
       action: a.text,

@@ -3,7 +3,7 @@ import json,os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 url=Path(os.environ.get('HTML',Path(__file__).resolve().parents[1]/'docs/index.html')).resolve().as_uri()
-slot='return2127.0.3.12'
+slot='return2127.0.3.15'
 def open_at(seed,path,plan='0000024--',width=320,v='0.3.11',**extra):
     p=b.new_page(viewport=dict(width=width,height=710),has_touch=True,is_mobile=True,offline=True,reduced_motion='reduce')
     p.set_default_timeout(6000)
@@ -13,7 +13,7 @@ def open_at(seed,path,plan='0000024--',width=320,v='0.3.11',**extra):
     p.tap('#resume')
     return p
 def snap(p):
-    return (p.evaluate("JSON.parse(localStorage['return2127.0.3.12']).code"),
+    return (p.evaluate("JSON.parse(localStorage['return2127.0.3.15']).code"),
         p.inner_text('#compact'),p.inner_text('#status'),p.evaluate("localStorage['return2127.account.v1']"))
 def work(p,keys):
     assert not p.locator('#depart,[data-key],#choices').count()

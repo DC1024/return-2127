@@ -71,7 +71,7 @@ with sync_playwright() as w:
    p.tap('#depart')
    if p.is_visible('#defer-work'):p.tap('#defer-work')
    assert p.get_attribute('#content','data-event')=='RES-04'
-   assert p.evaluate("JSON.parse(localStorage.getItem('return2127.0.3.12')).code").endswith('AAA'+path+'-')
+   assert p.evaluate("JSON.parse(localStorage.getItem('return2127.0.3.15')).code").endswith('AAA'+path+'-')
    assert not p.locator('.pier-scene').count()
    p.close()
   print('PASS reading, compact icons, settings, restore and pier',width)

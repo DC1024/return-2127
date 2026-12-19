@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {replay,step,code,rest,options,preview,depart,version} from '../src/journey.ts'
 const ordinary='81/0/0/1/0200024--/B-BBBC-BAcRf-hiCCB-'
-const dry='18/0/0/2/0300024--/B-BBBC-dACBf-iABA-mABA'
+const dry='18/0/0/2/0300024--/B-BBBC-dACBf-iABA-QmABA'
 const calibrated='1/0/0/1/F002024--/C-AA-cfBBC-iB-'
 const at=(c,v=version)=>replay(v+'/'+c)
 for(const v of ['0.3.7','0.3.8','0.3.9',version]){

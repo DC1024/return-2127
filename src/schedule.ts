@@ -1,3 +1,5 @@
+import { contactDock, contactPreview } from './firstContact.ts'
+import { miheDue } from './miheExpansion.ts'
 import { cargoEvidence } from './cargo.ts'
 import { has, done, reached, reachable, shipment, payable } from './model.ts'
 import type { State } from './model.ts'
@@ -20,6 +22,9 @@ export function schedule(s: State) {
     count = s.count,
     h = (x: string) => has(s, x),
     d = (x: string) => done(s, x)
+  // The verified approach may spend the last unit of fuel; the ship is
+  // already at the connector and confirmation will supply the original +2.
+  if (n === 8 && contactPreview(s) && d('MAIN-02') && !h('signal')) return contactDock
   if (!s.fuel) return 'SOS'
   if (n === 8) {
     if (d('MAIN-02')) return 'MAIN-03'
@@ -64,6 +69,8 @@ export function schedule(s: State) {
   if (n === 7 && deliver && service && !d('FRT-07') && rim) return 'FRT-07'
   if (n === 7 && (cargo || (s.cargoArc && cargoEvidence(s))) && !d('CAR-07')) return 'CAR-07'
   if (n === 7 && cargo && !d('CAR-08') && count >= 1) return 'CAR-08'
+  const extraStory = miheDue(s)
+  if (extraStory) return extraStory
   if (count >= [0, 3, 3, 3, 3, 2, 2, 2][n]) return ''
   const bag: { id: string; w: number }[] = []
   const recent = s.history.filter(x => !x.side).slice(-2).map((x) => topics[x.id])

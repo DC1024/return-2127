@@ -1,3 +1,4 @@
+import { contactConfirmed, contactDock, contactDockBody, contactDockTitle, contactPreview, contactSignal, contactVerification } from './firstContact.ts'
 import { signalTrial } from './model.ts'
 import { book } from './text.ts'
 import {
@@ -529,6 +530,15 @@ export function card(s: State, historical = false): Card {
     case 'MAIN-02': {
       face = 'ai'
       who = '◇　未知终端'
+      if (contactPreview(s)) {
+        body = contactSignal(s)
+        a('「刚才收到的是你的信标？」\n\n「是。我的船还能走。我缺一条出去的路。」\n\n对方回传了同一组坐标，这次带着我刚报的呼号。我拿船载记录核了偏移量，才把船开向接驳口。',
+          { text: '报出呼号，说明我在撤离。' })
+        a(contactVerification(s), { text: '先拿船载记录核对坐标。' })
+        a('我关掉话筒，拿船载记录核过坐标，用掉一格油调整姿态。靠近时，对方没有再呼叫，只把我需要修正的距离从「十米」改成了「七米」。',
+          { text: '不开语音，核过坐标再慢慢靠近。', fuel: -1 })
+        break
+      }
       if (h('shape') || h('wave'))
         add(h('wave') ? '这和我记下的素数波形完全一致。' : '弥禾在纸上画过这个符号。')
       if (h('old')) add('我摊开旧名册。七号泊位的坐标栏仍然空着。')
@@ -549,9 +559,18 @@ export function card(s: State, historical = false): Card {
       a('我用掉一格油调整姿态。符号闪了一下。' + reply, { fuel: 1, flags: ['signal'] })
       break
     }
+    case contactDock: {
+      if (!contactPreview(s) || !done(s, 'MAIN-02') || h('signal') || s.station !== 8) break
+      face = 'ai'
+      who = '接驳口 · 引航员'
+      body = contactDockBody
+      a(contactConfirmed, { text: '确认目的地：地球。', fuel: 2, flags: ['signal'], side: true })
+      break
+    }
     case 'MAIN-03': {
-      body =
-        '◇　太阳系入口已接通。\n终端从接口里退出一枚没有铭文的外星录音片。我收进内袋，站在单人渡船的舷梯旁。再往前，短波就够不到这里了。'
+      body = contactPreview(s)
+        ? '◇　太阳系入口已接通。\n舱门对接时，终端退出一枚没有铭文的录音片。她把它放在交接盘上，没有替我拆封。我把它收进内袋，走到单人渡船的舷梯旁。再往前，短波就够不到这里了。'
+        : '◇　太阳系入口已接通。\n终端从接口里退出一枚没有铭文的外星录音片。我收进内袋，站在单人渡船的舷梯旁。再往前，短波就够不到这里了。'
       if (reachable(s, 'frt'))
         a('周领班在那头翻了几页纸。「核对完了。下回记得来吃饭。」', {
           text: h('ledger') ? '接通周领班的短波，核对最后一页账。' : '接通周领班的短波，核对我的登船记录。',
@@ -651,7 +670,7 @@ export function card(s: State, historical = false): Card {
     add('外环拦截网已两次点到我的呼号。再留下一条可追查的记录，通道就要封死了。')
   if (s.errors >= 2 && s.station < 8) add('航图边缘只剩最后一条校准线。再错一次，姿态控制就会彻底失效。')
   return {
-    title: entry?.title || '油表归零 · 最后一次接管',
+    title: id === contactDock ? contactDockTitle : entry?.title || '油表归零 · 最后一次接管',
     body,
     face,
     who,

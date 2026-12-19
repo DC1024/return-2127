@@ -114,7 +114,8 @@ def zero_fuel(browser, engine):
 
 with sync_playwright() as pw:
     for engine in os.getenv('ENGINES','chromium webkit').split():
-        opts={'executable_path':os.environ['CHROME']} if engine=='chromium' and 'CHROME' in os.environ else {}
+        executable=os.environ.get('CHROME' if engine=='chromium' else engine.upper()+'_EXECUTABLE')
+        opts={'executable_path':executable} if executable else {}
         b=getattr(pw,engine).launch(**opts)
         for width in (1280,390,320):
             mobile=width<500

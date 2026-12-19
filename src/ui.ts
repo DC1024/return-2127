@@ -1,3 +1,6 @@
+import { contactDock, contactPreview, contactRecordMarkup } from './firstContact.ts'
+import { unavailableReasons } from './actionAvailability.ts'
+import { mihePass, shiftNote } from './miheExpansion.ts'
 import { choices as stationChoices, letter, locked, localNotes } from './stationChoices.ts'
 import { stationScenes } from './stationScenes.ts'
 import { resultHTML } from './result.ts'
@@ -141,19 +144,13 @@ function renderAction(a: Action, i: number | TrialKey) {
   const why = reason(s,key)
   const control = i === -1 ? 'id="depart"' : 'data-key="' + key + '"'
   const warn = (d: NonNullable<typeof delta>) =>
-    d.ending.startsWith('FAIL') ? '航程中断' : s.fuel + d.fuel === 0 ? '燃油即将归零' : ''
+    d.ending.startsWith('FAIL') ? '航程中断' : s.fuel + d.fuel === 0
+      ? contactPreview(s) && s.id === 'MAIN-02' && i === 2 ? '到接驳口时燃油归零' : '燃油即将归零'
+      : ''
   const mark = (text: string, kind = 'cost') => (text ? '<em class="' + kind + '">' + text + '</em>' : '')
   const cost = (d: NonNullable<typeof delta>, label: string) => mark(warn(d) ? label + warn(d) : '')
   const badges = !delta
-    ? mark(
-        (a.blocked && '0% · ' + a.blocked) || (energy(s) + (a.stamina || 0) < 0 ? '体力不足' : '资源不足'),
-      ) +
-      (a.blocked
-        ? ''
-        : (a.dc ? mark('暂不可选') : '') +
-          item('体力', Math.min(0, a.stamina || 0)) +
-          item('信用点', Math.min(0, a.money || 0)) +
-          item('燃料', Math.min(0, a.fuel || 0)))
+    ? unavailableReasons(s, a).map(reason => mark(reason)).join('')
     : mark(
         guaranteed ? '模拟必过' : a.dc
           ? check
@@ -477,6 +474,7 @@ function scene(
   controls: string,
   recap = '',
   standalone = false,
+  lead = '',
 ) {
   const art = $('art') as HTMLCanvasElement
   art.setAttribute(
@@ -493,7 +491,7 @@ function scene(
   const content = $('content')
   content.classList.toggle('intro', data.intro)
   content.innerHTML =
-    (recap
+    lead + (recap
       ? '<div class="recap">' + recapArrow + '<span>' + recap + '</span></div>'
       : '') +
     '<div class="head"><canvas id="face" width="32" height="32" aria-hidden="true"></canvas><div><div class="label">' +
@@ -689,14 +687,21 @@ function renderCard() {
     const choices = card.options.map(renderAction).join('') +
       (['X', 'Y', 'Z', 'V'] as const).flatMap(key => trial[key] ? [renderAction(trial[key], key)] : []).join('') +
       (pause ? renderAction(pause, 4) : '')
+    const side = mihePass(s)
+    const earlySkip = side && s.miheLateEntry
+    const skipButton = side ? '<button class="secondary" data-key="Q">' + side.text + '</button>' : ''
+    const lead = earlySkip ? '<div class="story-skip"><span class="optional-task">可选任务</span>' + skipButton + '</div>' : ''
+    const note = side && s.id === 'MIHE-02' ? '<details class="forecast"><summary>换班便条</summary><p>' + shiftNote.replaceAll('\n', '<br>') + '</p></details>' : ''
+    const contactNote = contactPreview(s) && s.id === contactDock ? contactRecordMarkup : ''
     scene(
       card.scene,
       card.face,
       card.title,
       card.who,
       card.body,
-      '<div id="choices">' + choices + '</div>',
-      prev,
+      note + '<div id="choices">' + choices +
+        (earlySkip ? '' : skipButton) + '</div>' + contactNote,
+      prev, false, lead,
     )
   }
 }
@@ -825,7 +830,7 @@ function log(g: State, review = false) {
         '　' +
         h.title +
         '</b><p>' +
-        (g.stationChoices && h.id==='LOG'?'':h.key+'　') +
+        (g.stationChoices && h.id==='LOG' || h.id.startsWith('MIHE-') && h.key==='Q'?'':h.key+'　') +
         h.action +
         '<br>' +
         resultHTML(h.result.replace(rollLine, (_, die, dc, outcome, check) => '掷出 ' + die + (check ? ' · ' + check : '') + '　需要 ≥' + dc + '　' + outcome + '。'), h.cause) +
@@ -1378,7 +1383,7 @@ document.addEventListener('keydown', (e) => {
     !e.ctrlKey &&
     !e.altKey &&
     !e.metaKey &&
-    /^[a-drxyzv]$/i.test(e.key) &&
+    /^[a-dqrxyzv]$/i.test(e.key) &&
     !panel.open
   )
     {

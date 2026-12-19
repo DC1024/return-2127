@@ -61,7 +61,7 @@ with sync_playwright() as pw:
         for key in ['','i','j']:
             p=open_game(320 if seed==4 else 393,seed,path)
             def saved():
-                return p.evaluate("JSON.parse(localStorage['return2127.0.3.12']||localStorage['return2127.0.3.11'])")
+                return p.evaluate("JSON.parse(localStorage['return2127.0.3.15']||localStorage['return2127.0.3.11'])")
             def paid():
                 return p.evaluate("Object.keys(JSON.parse(localStorage['return2127.account.v1']||'{}').paid||{}).length")
             def resources():
