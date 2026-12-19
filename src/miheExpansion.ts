@@ -56,10 +56,10 @@ const departText = [
 ]
 export function mihePass(s: State): Action | undefined {
   if (s.miheLateEntry && s.id === lateId)
-    return {text:'按原航程继续',result:'我把副页交还值班员，回去赶船。',side:true,flags:[prefix(1)+'Q']}
+    return {text:'循原航路前行',result:'我把副页交还值班员，回去赶船。',side:true,flags:[prefix(1)+'Q']}
   const i = ids.findIndex(id => id === s.id)
   if (!s.miheExpansion || i < 0) return
-  return {text:'按原航程继续', result:departText[i], side:true, flags:[prefix(i+1)+'Q']}
+  return {text:'循原航路前行', result:departText[i], side:true, flags:[prefix(i+1)+'Q']}
 }
 
 export function miheExpansionCard(s: State): Card | undefined {
