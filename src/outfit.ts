@@ -1,3 +1,4 @@
+import { resultHTML } from './result.ts'
 import { account, points, tuition } from './account.ts'
 import { status, tasks } from './logbook.ts'
 import type { Plan } from './logbook.ts'
@@ -53,5 +54,5 @@ export function outfit(s:State,kit:Loadout,plan:Plan) {
 export function field(s:State) {
   return '<p>'+status(s)+'</p>'+tasks(s).map(t=>'<button class="secondary offer" data-task="'+t.key+'" '+
     (t.cost>s.stamina!?'disabled':'')+'>'+t.label+(t.cost?' · 体力 −'+t.cost:'')+'</button>').join('')+
-    (s.recap?'<p>'+s.recap+'</p>':'')+catalog(s)
+    (s.recap?'<p>'+resultHTML(s.recap,s.history.at(-1)?.cause)+'</p>':'')+catalog(s)
 }

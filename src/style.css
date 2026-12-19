@@ -457,3 +457,6 @@ svg.earth-light{height:48px;width:48px;flex:none;stroke:none}
 @keyframes work-confirm{65%{opacity:1}to{opacity:0}}
 #award-notice:not([hidden]) ~ article:has(.finished) .report{padding-top:82px}
 #award-notice:not([hidden]) ~ article .reading .report{padding-top:0}
+
+.intercept-warning{color:#ff8080;font-weight:700}
+[data-theme=day] .intercept-warning{color:#a31c29}

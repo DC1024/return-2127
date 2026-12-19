@@ -1,3 +1,4 @@
+import { resultHTML } from './result.ts'
 import { announce, clearAwards, earthLight } from './awardNotice.ts'
 import { records, reason } from './evidence.ts'
 import { departureHint, failureHint } from './guidance.ts'
@@ -503,7 +504,7 @@ function renderCard() {
     timer = window.setTimeout(advance, 7000)
     return
   }
-  const prev = s.storyGrowth && s.history.at(-1)?.id==='LOG' && !s.history.at(-1)?.arrival ? '' : s.recap.replace(rollLine, '')
+  const prev = s.storyGrowth && s.history.at(-1)?.id==='LOG' && !s.history.at(-1)?.arrival ? '' : resultHTML(s.recap.replace(rollLine, ''), s.history.at(-1)?.cause)
   if (dreamFrame >= 0) {
     const scenes = [
       '我睡着了。引擎声变成一串齐整的字节。舱壁像一行行能擦掉的代码，剥落下来。连我上过班的航港，也是机器搭出来的吗？',
@@ -705,7 +706,7 @@ function log(g: State, review = false) {
         '　' +
         h.action +
         '<br>' +
-        h.result.replace(rollLine, (_, die, dc, outcome, check) => '掷出 ' + die + (check ? ' · ' + check : '') + '　需要 ≥' + dc + '　' + outcome + '。') +
+        resultHTML(h.result.replace(rollLine, (_, die, dc, outcome, check) => '掷出 ' + die + (check ? ' · ' + check : '') + '　需要 ≥' + dc + '　' + outcome + '。'), h.cause) +
         '</p><div class="row">' +
         places[h.station] +
         (h.arrival ? ' → ' + places[h.arrival] : '') +
