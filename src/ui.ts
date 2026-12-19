@@ -1,4 +1,4 @@
-import { letter, locked, localNotes } from './stationChoices.ts'
+import { choices as stationChoices, letter, locked, localNotes } from './stationChoices.ts'
 import { stationScenes } from './stationScenes.ts'
 import { resultHTML } from './result.ts'
 import { announce, clearAwards, earthLight } from './awardNotice.ts'
@@ -350,8 +350,12 @@ function taskButton(t:ReturnType<typeof tasks>[number],g:State) {
     const k=letter(t.key)
     const fee=t.credit?'信用点 −'+t.credit:t.cost?'体力 −'+t.cost:''
     const blocked=locked(g,t)
-    return '<button class="choice'+(k==='D'?' special':'')+'" data-task="'+t.key+'" data-local="'+k+'" '+(blocked?'disabled':'')+
-      '><b>'+k+'</b><span class="action-text">'+t.label+'</span>'+
+    // Keep the stored action label and replay history unchanged.
+    const method=k==='D' && t.group ? stationChoices[t.group].d : undefined
+    const title=method?.skill===undefined ? t.label :
+      method.label.replace(/。$/,'')+'<span class="station-skill">（'+skills[method.skill]+'）</span>'
+    return '<button class="choice" data-task="'+t.key+'" data-local="'+k+'" '+(blocked?'disabled':'')+
+      '><b>'+k+'</b><span class="action-text">'+title+'</span>'+
       (fee?'<small class="changes"><em class="cost">'+fee+'</em>'+(blocked?'<em class="cost">'+(short?'体力不足':'信用点不足')+'</em>':'')+'</small>':'')+nextIcon+'</button>'
   }
   return '<button class="secondary conversation" data-task="'+t.key+'" '+

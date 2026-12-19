@@ -41,6 +41,20 @@ with sync_playwright() as w:
             mask={'h':1,'i':2,'n':4}.get(k,0) if l=='D' else 0
             raw=load(p,k,mask)
             assert p.locator('[data-local]').evaluate_all("els=>els.map(e=>e.dataset.local).join('')")==('ABCD' if mask else 'ABC')
+            if l=='D':
+                skill={'h':'航港调度','i':'简易维修','n':'盲区导航'}[k]
+                d=p.locator('[data-local=D]')
+                assert d.inner_text().count(skill)==1
+                assert d.locator('.action-text').inner_text().endswith('（'+skill+'）')
+                assert '信用点 −1' in d.inner_text()
+                assert d.evaluate("""e=>{
+                    const a=document.querySelector('[data-local=A]')
+                    const styles=n=>[n,n.querySelector('b'),n.querySelector('.action-text')].map(el=>{
+                        const s=getComputedStyle(el)
+                        return [s.color,s.backgroundColor,s.borderColor,s.fontWeight,s.fontSize]
+                    })
+                    return e.scrollWidth<=e.clientWidth && JSON.stringify(styles(e))===JSON.stringify(styles(a))
+                }""")
             if not mask:
                 p.keyboard.press('d')
                 assert get(p)['code']==raw['code']

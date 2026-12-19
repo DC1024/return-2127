@@ -491,3 +491,4 @@ svg.earth-light{height:48px;width:48px;flex:none;stroke:none}
 .workshop .conversation{margin:0}
 .workshop button:disabled{border:1px dashed var(--line);color:var(--muted)}
 #return-work{margin-top:16px;color:var(--muted)}
+.station-skill{white-space:nowrap}
