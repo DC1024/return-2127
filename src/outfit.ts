@@ -12,18 +12,20 @@ import type { State } from './model.ts'
 export const gear = {
   F:['旧式辨频仪','在冷掉的求救灯塔校验回波，成功后可在转运港交出记录。'],
   W:['盖章调度牌','在转运港请值班工头担保，仍需交涉检定。'],
+  E:['回声记录匣','提交已核验的灯塔回波，保留安全交接证据路线。'],
 }
 export const describe = (kit:Loadout) =>
   attributes.map((name,i)=>name+' '+kit.points[i]).join(' · ') + ' / ' +
   (kit.equipped ? gear[kit.equipped][0] : '未携带装备')
 export function catalog(s:State,kit?:Loadout) {
   const owned=navigationCatalog(), hints=account().hints
-  const row = (['F','W'] as const).map(id=>{
+  const row = (['F','W','E'] as const).map(id=>{
     if (owned.has(id)) {
       const title=gear[id][0]
       return '<section class="gear-entry">'+gearIcon(id)+'<div><small>已获得</small>'+(kit ? '<button class="secondary" data-nav-skill="'+id+'" aria-pressed="'+
         (kit.equipped===id)+'">'+title+'</button>' : '<b>'+title+'</b>')+'<p>'+gear[id][1]+'</p></div></section>'
     }
+    if (id==='E' && !owned.has('E') && s.plan && has(s,'navEchoUsed') && s.station===7 && reachable(s,'frt')) return '<section class="gear-entry">'+gearIcon(id,false)+'<div><small>未发现</small><b>未识别航行物</b><p>转运港的回声记录或许能留下凭据。</p></div></section>'
     const radio = id==='F'
     const ready = s.plan && !s.end && (radio ? has(s,'rimSignalVerified') && s.station<=5 && reachable(s,'rim')
       : has(s,'cargoRelease') && s.station===7 && reachable(s,'frt'))

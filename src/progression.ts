@@ -2,17 +2,17 @@ import { has, reachable } from './model.ts'
 import type { Action, State } from './model.ts'
 
 export const attributes = ['技术', '交涉', '耐力'] as const
-export const navigation = { F: '辨频', W: '懂行规' } as const
+export const navigation = { F: '辨频', W: '懂行规', E: '回声记录匣' } as const
 export type NavSkill = keyof typeof navigation
 export type Loadout = { equipped: '' | NavSkill; points: [number, number, number] }
 export type TrialKey = 'X' | 'Y' | 'Z' | 'V'
 export const defaultLoadout = (): Loadout => ({ equipped: '', points: [0, 0, 2] })
 export const packLoadout = (loadout: Loadout) => (loadout.equipped || '0') + loadout.points.join('')
 export function unpackLoadout(value: string): Loadout {
-  if (!/^[0FW][0-2]{3}$/.test(value)) throw Error('航行配置无效')
+  if (!/^[0FWE][0-2]{3}$/.test(value)) throw Error('航行配置无效')
   const points: Loadout['points'] = [Number(value[1]), Number(value[2]), Number(value[3])]
   if (points[0] + points[1] + points[2] !== 2) throw Error('航行属性必须用满两点')
-  const equipped = value[0] === 'F' ? 'F' : value[0] === 'W' ? 'W' : ''
+  const equipped = value[0] === 'F' ? 'F' : value[0] === 'W' ? 'W' : value[0] === 'E' ? 'E' : ''
   return { equipped, points }
 }
 export const formatLoadout = (loadout: Loadout) =>
@@ -50,8 +50,8 @@ export function navigationActions(s: State): Partial<Record<TrialKey, Action>> {
     return result
   }
   if (s.id === 'CAR-07' && has(s, 'navEcho')) {
-    return { V: { text: '交出回波记录，核验备用入口（消耗记录，无需检定）。',
-      result: '值班员对上三段重播的间隔，划掉那条假航线。她收走记录，替我打开备用闸口。',
+    return { V: { text: kit.equipped === 'E' ? '使用回声记录匣，提交核验记录（消耗记录，无需检定）。' : '交出回波记录，核验备用入口（消耗记录，无需检定）。',
+      result: kit.equipped === 'E' ? '回声记录匣把三段间隔留成可核对的交接凭据。值班员收下记录，打开安全交接路线。' : '值班员对上三段重播的间隔，划掉那条假航线。她收走记录，替我打开备用闸口。',
       remove: ['navEcho'], flags: ['navEchoUsed'] } }
   }
   if (s.id === 'CAR-07' && kit.equipped === 'W' && !has(s, 'navTransferTried')) {
