@@ -410,6 +410,8 @@ dialog .entry .row{flex-wrap:wrap}
 .nav-stat output { text-align:center; font-variant-numeric:tabular-nums; }
 .nav-unlocked { margin:.75rem 0; }
 #nav-notice.station-result { margin:0; padding-bottom:0; }
+#nav-notice.station-result > .recap span.gain { background-color:transparent; }
+[data-theme=day] #nav-notice.station-result > .recap span.gain { color:#16714f; }
 #nav-notice.station-result ~ #content { padding-top:0; }
 #menu #simulation[hidden],#sim-bar[hidden],#refill[hidden]{display:none}
 #sim-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-color:var(--warm)}
