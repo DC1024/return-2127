@@ -123,7 +123,7 @@ const checks: Record<string, [number, string, ('fuel' | 'fatal')?]> = {
   'SPC-02D': [3, '气密门变形，没能取出燃料芯。'],
   'SPC-05C': [7, '飞船偏离航道，再也没能恢复姿态。', 'fatal'],
   'SPC-05D': [4, '引力井边缘打滑，多耗了一格油。', 'fuel'],
-  'SPC-06D': [5, '拟合中断，修正方向耗掉一格油。', 'fuel'],
+  'SPC-06D': [5, '拟合中断，没走成捷径。修正方向耗掉一格油。', 'fuel'],
   SOSD: [4, '转运泵未能复位，最后的接管时间到了。'],
 }
 export const percent = (a: Action) => (21 - (a.dc ?? 1)) * 5

@@ -23,6 +23,9 @@ export const places = [
   '星图外缘',
   '地球',
 ]
+export const silentRoute = { skipped: 7, destination: 8 } as const
+export const shortcutFor = (a: Action) => a.flags?.includes('shortcut') ? silentRoute : undefined
+export const stationName = (i: number) => '第 ' + i + ' 站「' + places[i] + '」'
 export const skills = ['航港调度', '简易维修', '盲区导航']
 export const price = 1
 export const learned = (mask: number, i: number) => !!(mask & (1 << i))

@@ -45,6 +45,7 @@ canvas{display:block;image-rendering:pixelated}
 .stations i{width:7px;height:7px;background:#48516a;transform:rotate(45deg)}
 .stations .on{background:var(--cyan)}
 .stations .here{background:var(--amber);box-shadow:0 0 7px #efa549c9}
+.stations .skipped{transform:none;width:auto;height:auto;padding:0 5px;border:1px dashed #ffc2a7;background:transparent;color:#ffc2a7;font:500 13px/1.4 system-ui;letter-spacing:0;white-space:nowrap}
 .stations span{height:1px;width:19px;background:#505a71}
 #content,.station-result{padding:22px 32px 28px}
 .recap{background:#202a39;border-left:2px solid #719cae;color:#bbd6db;font-size:14px;padding:8px 14px;margin:0 0 17px;gap:9px;line-height:1.6}
@@ -125,6 +126,8 @@ dialog .actions{margin-top:12px}
 .changes em{display:inline-block;font:600 13px/1.65 system-ui,"PingFang SC","Microsoft Yahei",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums;border-radius:4px;padding:1px 8px;letter-spacing:.02em}
 .gain{color:#9aefd4;background:#1c4644}
 .cost{color:#ffc2a7;background:#503338}
+.changes .route-preview{flex:0 0 100%;text-align:right;font-size:14px;line-height:1.5;color:var(--cyan)}
+.route-preview span{display:block;color:var(--amber)}
 .choice:disabled{cursor:default;opacity:.7}
 #depart{border-color:#a48558}
 #theme{color:var(--amber)}
@@ -132,6 +135,8 @@ dialog .actions{margin-top:12px}
  .choice{grid-template-columns:26px minmax(0,1fr) 14px;gap:5px 10px}
  .choice svg{grid-column:3}
  .changes{grid-column:2;grid-row:2;gap:5px}
+ .changes:has(.route-preview){grid-column:2/-1}
+ .changes .route-preview{text-align:left}
  .changes em{font-size:12px;padding:1px 7px}
 }
 @media(max-width:850px){.tank,.brand span{display:none}nav{gap:8px}}

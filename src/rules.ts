@@ -6,6 +6,7 @@ import {
   getSkills,
   learned,
   places,
+  shortcutFor,
   has,
   done,
   shipment,
@@ -183,8 +184,9 @@ export function apply(old: State, a: Action, key: string): State {
       s.station = 9
       flag('gift')
     }
-    if (has(s, 'shortcut')) {
-      s.station = 8
+    const shortcut = shortcutFor(a)
+    if (shortcut) {
+      s.station = shortcut.destination
       s.count = 0
       remove('shortcut')
       flag('skipped')

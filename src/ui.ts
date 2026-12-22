@@ -21,6 +21,9 @@ import type { Loadout, NavSkill, TrialKey } from './progression.ts'
 import {
   levels,
   places,
+  shortcutFor,
+  silentRoute,
+  stationName,
   routes,
   getSkills,
   skills,
@@ -150,6 +153,11 @@ function renderAction(a: Action, i: number | TrialKey) {
       : ''
   const mark = (text: string, kind = 'cost') => (text ? '<em class="' + kind + '">' + text + '</em>' : '')
   const cost = (d: NonNullable<typeof delta>, label: string) => mark(warn(d) ? label + warn(d) : '')
+  const shortcut = shortcutFor(a)
+  const routePreview = shortcut
+    ? '<span class="route-preview">成功：直达' + stationName(shortcut.destination) +
+      '<span>跳过' + stationName(shortcut.skipped) + '</span></span>'
+    : ''
   const badges = !delta
     ? unavailableReasons(s, a).map(reason => mark(reason)).join('')
     : mark(
@@ -189,7 +197,7 @@ function renderAction(a: Action, i: number | TrialKey) {
     (key==='R' && (a.stamina ?? 0)>0 ? '<small class="reason">错过这一班，也就错过了由它开启的后续。</small>' : '') +
     (why ? '<small class="reason">'+why+'</small>' : '') +
     '</span>' +
-    (badges ? '<small class="changes">' + badges + '</small>' : '') +
+    (badges ? '<small class="changes">' + badges + routePreview + '</small>' : '') +
     nextIcon +
     '</button>'
   )
@@ -312,13 +320,17 @@ function hud() {
   const independent = s.miheArc && !s.route && done(s, 'EXL-07') && !done(s, 'CAR-08') && !done(s, 'FRT-08')
   const ship = shuttle ? '撤离接驳艇' : s.route ? routes[s.route] : independent ? '散客船位' : ''
   $('location').textContent = places[s.station] + (ship && !s.end ? '  /  ' + ship : '')
+  const skipped = has(s, 'skipped') ? silentRoute.skipped : undefined
   set(
     'stations',
     places
-      .map((_, i) => '<i class="' + (i < s.station ? 'on' : i === s.station ? 'here' : '') + '"></i>')
+      .map((_, i) => i === skipped
+        ? '<i class="skipped">' + i + ' 略过</i>'
+        : '<i class="' + (i < s.station ? 'on' : i === s.station ? 'here' : '') + '"></i>')
       .join('<span></span>'),
   )
-  $('stations').setAttribute('aria-label', '第 ' + s.station + ' 站')
+  $('stations').setAttribute('aria-label', '第 ' + s.station + ' 站' +
+    (skipped === undefined ? '' : '，' + stationName(skipped) + '已略过'))
   $('status').textContent =
     '第 ' +
     num(s.station) +
