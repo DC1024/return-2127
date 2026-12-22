@@ -713,7 +713,7 @@ function advance() {
 }
 function rewards(prior:State) {
   unlockNotice=''
-  if (s.simulation || !currentSlot()) return
+  if (s.simulation || prior.simulation || !currentSlot()) return
   const notes = post(prior,s,data.runId ?? '')
   if (s.plan && has(s,'rimSignalVerified') && !has(prior,'rimSignalVerified') && s.station<=5)
     notes.push('线索更新 · 到赤苔中继坞找夏岚交接')
@@ -721,11 +721,12 @@ function rewards(prior:State) {
     notes.push(s.storyGrowth?'线索更新 · 离港前找周领班交接':'线索更新 · 在返航日志找周领班交接')
   const skill = s.plan ? (has(s,'instrument') && !has(prior,'instrument') ? 'F' :
     has(s,'dispatchBadge') && !has(prior,'dispatchBadge') ? 'W' : '') : gainNavigation(prior,s)
-  if (s.end === 'earth' && has(prior,'navEchoUsed') && !has(prior,'simulation') && !s.simulation) unlockNavigation('E')
-  if (skill) {
-    const saved=unlockNavigation(skill)
-    if (saved.isNew) notes.push('获得 '+gear[skill][0]+' · '+gear[skill][1]+'下次出航可携带。'+(saved.stored?'':'仅本页保存。'))
+  const grant = (id: NavSkill) => {
+    const saved = unlockNavigation(id)
+    if (saved.isNew) notes.push('获得 '+gear[id][0]+' · '+gear[id][1]+'下次出航可携带。'+(saved.stored?'':'仅本页保存。'))
   }
+  if (skill) grant(skill)
+  if (!prior.end && s.end === 'earth' && has(prior,'navEchoUsed')) grant('E')
   const awards=recordAchievements(prior,s)
   if (awards.length) {
     data.awards=[...(data.awards ?? []),...awards]
@@ -1061,6 +1062,11 @@ function start(seed: number) {
     modal('航程已更新','<p>其他标签页已更新存档或技能点，请刷新后重新配装。</p>')
     return
   }
+  const chosen = copyKit(nextKit)
+  if (!simulation && chosen.equipped && !navigationCatalog().has(chosen.equipped)) {
+    modal('配装已更新','<p>所选装备尚未获得，请重新选择出航装备。</p>')
+    return
+  }
   if (simulation) {
     returnPoint = { frame, dream: dreamFrame, notice: unlockNotice }
     data = { ...normal, last: '' }
@@ -1071,8 +1077,6 @@ function start(seed: number) {
   data.awards = []
   data.started = true
   unlockNotice = ''
-  const chosen = copyKit(nextKit)
-  if (chosen.equipped && !navigationCatalog().has(chosen.equipped)) chosen.equipped = ''
   const mask=data.owned|a.trained
   s = fresh(seed, s.traces, mask, nextDifficulty, chosen, nextPlan)
   if (simulation) s.simulation = simulation

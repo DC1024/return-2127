@@ -44,12 +44,19 @@ export function navigationActions(s: State): Partial<Record<TrialKey, Action>> {
     if (kit.equipped === 'F') result.X = tryWithEnergy(trial(0, s.plan ? '使用旧式辨频仪校验回波。' : '校验回波（辨频）。',
       '回波间隔丝毫没变。这是录音，不是有人还活着。我截下能核对的三段回声；要不要绕，还可以再选。', 'navEcho',
       '接收端反复失锁。我从维护口排查了一遍，耗掉一点体力，没能证实信号真假。', true, true))
-    result.Y = tryWithEnergy(trial(2, '沿安全绳出舱核对航标。',
+    const eva = trial(2, '沿安全绳出舱核对航标。',
       '我在本船航标上看清了那艘船的冷却状态。求救重复播放太久，阴影不安全；夏岚等我扣好舱门，从另一侧滑过去。', 'navEVA',
-      '冰尘把我的面罩打成一片白。我沿安全绳撤回舱内，耗掉一点体力，原来的走法还在。', true))
+      '冰尘把我的面罩打成一片白。我沿安全绳撤回舱内，耗掉一点体力，原来的走法还在。', true)
+    // Y still advances the event on success. Never add evidence to its miss.
+    if (s.echoRecorder && kit.equipped === 'E' && !s.simulation) {
+      eva.flags = [...(eva.flags ?? []), 'navEcho']
+      eva.text += '成功后记录匣将留存回波。'
+      eva.result += '记录匣保存了三段可供核验的回波。'
+    }
+    result.Y = tryWithEnergy(eva)
     return result
   }
-  if (s.id === 'CAR-07' && has(s, 'navEcho')) {
+  if (s.id === 'CAR-07' && has(s, 'navEcho') && !has(s, 'navEchoUsed')) {
     return { V: { text: kit.equipped === 'E' ? '使用回声记录匣，提交核验记录（消耗记录，无需检定）。' : '交出回波记录，核验备用入口（消耗记录，无需检定）。',
       result: kit.equipped === 'E' ? '回声记录匣把三段间隔留成可核对的交接凭据。值班员收下记录，打开安全交接路线。' : '值班员对上三段重播的间隔，划掉那条假航线。她收走记录，替我打开备用闸口。',
       remove: ['navEcho'], flags: ['navEchoUsed'] } }

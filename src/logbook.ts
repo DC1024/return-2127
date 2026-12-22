@@ -19,11 +19,11 @@ export const initialPlan = (): Plan => ({ offers:'024', job:'-', review:'-' })
 export const emptyKit = (): Loadout => ({equipped:'',points:[0,0,0]})
 export const packPlan = (kit: Loadout,p: Plan) =>
   (kit.equipped || '0') + kit.points.join('') + p.offers + p.job + p.review
-export function parsePlan(raw: string) {
-  if (!/^[0FW][0-3]{3}[01][23][45][0-5-][0-2-]$/.test(raw)) throw Error('出航记录无效')
+export function parsePlan(raw: string, allowE = true) {
+  if ((!allowE && raw[0] === 'E') || !/^[0FWE][0-3]{3}[01][23][45][0-5-][0-2-]$/.test(raw)) throw Error('出航记录无效')
   const offers = raw.slice(4,7), job = raw[7], review = raw[8]
   if ((job !== '-' && !offers.includes(job)) || (review !== '-' && raw.slice(1,4) !== '333')) throw Error('委托或复训无效')
-  const kit: Loadout = {equipped:raw[0]==='F'?'F':raw[0]==='W'?'W':'',points:[+raw[1],+raw[2],+raw[3]]}
+  const kit: Loadout = {equipped:raw[0]==='F'?'F':raw[0]==='W'?'W':raw[0]==='E'?'E':'',points:[+raw[1],+raw[2],+raw[3]]}
   return { kit, plan: {offers,job,review} }
 }
 export const selected = (s:State) => s.storyGrowth ? (has(s,'creditCargo') ? '0' : has(s,'creditRepair') ? '2' : '-') : s.flags.find(f=>f.startsWith('swapJob'))?.slice(7) ?? s.plan?.job ?? '-'

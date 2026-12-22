@@ -71,6 +71,7 @@ export type Card = {
   options: Action[]
 }
 export type State = {
+  echoRecorder?: true // Rules 0.3.16 onward
   nextPreview?: true // Rules 0.3.15 onward
   miheLateEntry?: true // Rules 0.3.14 onward
   miheExpansion?: true // Rules 0.3.13 onward
