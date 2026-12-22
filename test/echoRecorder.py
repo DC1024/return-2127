@@ -198,7 +198,7 @@ def exercise(browser, engine, width, height):
     assert not page.locator('[data-nav-skill=E]').count()
     click('#close')
 
-    reset({catalog:['F'], 'return2127.simulation.v1':dict(enabled=True,refill=False,pass=True)})
+    reset({catalog:['F'], 'return2127.simulation.v1':{'enabled': True, 'refill': False, 'pass': True}})
     saved = snapshot()
     start('F',35,simulated=True)
     expect(page.locator('#sim-bar')).to_be_visible()
