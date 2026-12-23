@@ -523,6 +523,14 @@ const rollLine = /^d20 掷出 (\d+) · 需 ≥ (\d+) · (成功|失败)(?:〔([^
 const die = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2 44 13V35L24 46 4 35V13Z M4 13 24 9 44 13 37 33 24 46 11 33 4 13 M11 33 24 9 37 33Z M24 2V9 M4 35 11 33 M44 35 37 33"/></svg>'
 let rolling = false
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
+const sizePref = 'return2127.textSize'
+const sizes = { small: '小', medium: '中', large: '大' }
+const motions = { auto: '跟随系统', full: '完整动画', instant: '直接揭晓' }
+function applySize(value: string) {
+  document.documentElement.dataset.size = value === 'large' || value === 'medium' ? value : 'small'
+}
+try { applySize(localStorage.getItem(sizePref) ?? 'small') } catch { applySize('small') }
+
 const dicePref = 'return2127.diceMotion'
 let diceMode = 'auto'
 try {
@@ -1011,9 +1019,33 @@ function storeSimulation() {
   try { localStorage.setItem(simulationKey, JSON.stringify(preferences)) }
   catch { /* Preferences remain available in this tab. */ }
 }
+// Reading and roll presentation are device preferences, never voyage state.
+function readingControls() {
+  const group = (name: string, title: string, options: Record<string, string>, current: string, hint = '') =>
+    '<fieldset class="reading"><legend>' + title + (hint ? '<small>' + hint + '</small>' : '') +
+    '</legend><div>' + Object.entries(options).map(([value, label]) =>
+      '<label><input type="radio" name="' + name + '" value="' + value + '"' +
+      (value === current ? ' checked' : '') + '><span>' + label + '</span></label>'
+    ).join('') + '</div></fieldset>'
+  return group('text-size', '字号', sizes, document.documentElement.dataset.size!) +
+    group('dice-mode', '掷骰动画', motions, diceMode, reduceMotion.matches ? '系统当前为轻柔' : '系统当前为完整')
+}
+panel.addEventListener('change', e => {
+  const input = e.target
+  if (!(input instanceof HTMLInputElement) || !input.checked) return
+  if (input.name === 'text-size') {
+    applySize(input.value)
+    resourceVisibility()
+  } else if (input.name === 'dice-mode') {
+    diceMode = input.value
+  } else return
+  try { localStorage.setItem(input.name === 'text-size' ? sizePref : dicePref, input.value) }
+  catch { /* Keep the choice for this session. */ }
+})
+
 function settings() {
   if (s.simulation) {
-    modal('模拟航程', '<div class="actions">' + btn('sound', '') + btn('theme', '') +
+    modal('模拟航程', readingControls() + '<div class="actions">' + btn('sound', '') + btn('theme', '') +
       btn('toMenu', '返回首页', true) + '</div>')
     theme()
     sound()
@@ -1021,7 +1053,7 @@ function settings() {
   }
   modal(
     '航程设置',
-    '<div class="voyage-settings"><p>本局难度　'+difficultyNames[s.difficulty]+'<br>可用航迹 '+balance(data)+'</p>'+
+    readingControls() + '<div class="voyage-settings"><p>本局难度　'+difficultyNames[s.difficulty]+'<br>可用航迹 '+balance(data)+'</p>'+
     '<h3>航程与成长</h3><div class="voyage-actions">' +
     '<button id="log" class="secondary">'+svg('M4 3h13v14H4zm3 0v14m3-10h4m-4 4h4M2 7h3m-3 6h3')+'航行日志</button>' +
       (!onHome ? btn('toMenu', '返回首页') : s.end ? btn('result', '查看结局') : '') +
@@ -1031,9 +1063,7 @@ function settings() {
       '<h3>画面与声音</h3><div class="voyage-actions">' +
       '<button id="theme" class="secondary"></button>' +
       '<button id="sound" class="secondary" aria-description="背景音乐《2127: Return Flight》"></button>' +
-      '</div><label class="dice-setting">掷骰动画<select id="dice-mode">' +
-      '<option value="auto">跟随系统（' + (reduceMotion.matches ? '轻柔' : '完整') + '）</option>' +
-      '<option value="full">完整动画</option><option value="instant">直接揭晓</option></select></label>' +
+      '</div>' +
       '<label class="dice-setting">星光闪烁<select id="star-mode">' +
       '<option value="auto">跟随系统（' + (reduceMotion.matches ? '静止' : '开启') + '）</option>' +
       '<option value="on">开启</option><option value="off">静止</option></select></label>' +
@@ -1052,15 +1082,9 @@ function settings() {
       btn('random', '随机种子重开') +
       '</div><p id="err" role="alert"></p>',
   )
-  const mode = $('dice-mode') as HTMLSelectElement
   const starMode = $('star-mode') as HTMLSelectElement
   starMode.value = sky.preference()
   starMode.onchange = () => sky.setMode(starMode.value)
-  mode.value = diceMode
-  mode.onchange = () => {
-    diceMode = mode.value
-    try { localStorage.setItem(dicePref, diceMode) } catch { /* Session only. */ }
-  }
   theme()
   sound()
 }

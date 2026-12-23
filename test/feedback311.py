@@ -101,7 +101,7 @@ with sync_playwright() as w:
         hit('#theme')
         assert p.locator('.intercept-warning').first.evaluate("e=>getComputedStyle(e).color")=='rgb(163, 28, 41)'
         hit('#sound')
-        p.select_option('#dice-mode','full')
+        p.check('[name=dice-mode][value=full]')
         p.select_option('#star-mode','off')
         hit('#loadout-next')
         hit('[data-nav-plus="1"]')
