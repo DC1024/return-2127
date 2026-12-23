@@ -155,8 +155,7 @@ function renderAction(a: Action, i: number | TrialKey) {
   const cost = (d: NonNullable<typeof delta>, label: string) => mark(warn(d) ? label + warn(d) : '')
   const shortcut = shortcutFor(a)
   const routePreview = shortcut
-    ? '<span class="route-preview">成功：直达' + stationName(shortcut.destination) +
-      '<span>跳过' + stationName(shortcut.skipped) + '</span></span>'
+    ? '<span class="route-preview">成功：直达' + stationName(shortcut.destination) + '</span>'
     : ''
   const badges = !delta
     ? unavailableReasons(s, a).map(reason => mark(reason)).join('')

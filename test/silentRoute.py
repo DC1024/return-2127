@@ -9,7 +9,7 @@ url = Path(os.environ.get('HTML', root / 'docs/index.html')).resolve().as_uri()
 version = json.loads((root / 'package.json').read_text())['version']
 slot = 'return2127.' + version
 paths = {1: 'C-CB-fACB-B-mn', 7: 'A-ABB-BAC-CAA-BBB-B-R', 42: 'A-ABB-BAC-CAB-RBC-B-A'}
-lines = ['成功：直达第 8 站「星图外缘」', '跳过第 7 站「最后的转运港」']
+destination = '成功：直达第 8 站「星图外缘」'
 
 
 def exercise(browser, width, height, target=url, capture=None):
@@ -66,8 +66,9 @@ def exercise(browser, width, height, target=url, capture=None):
         for badge in ['成功率 80%', '体力 −1', '失败燃料 −1']:
             expect(choice).to_contain_text(badge)
         note = choice.locator('.route-preview')
-        assert note.inner_text().splitlines() == lines
-        assert note.evaluate('e => e.clientHeight <= 2 * parseFloat(getComputedStyle(e).lineHeight) + 1')
+        assert note.inner_text() == destination
+        assert '第 7 站' not in choice.inner_text()
+        assert note.evaluate('e => !e.childElementCount && Math.abs(e.clientHeight - parseFloat(getComputedStyle(e).lineHeight)) < 1')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
     start(7)
