@@ -126,11 +126,20 @@ def legacy_report(browser):
            [...document.querySelectorAll('.report, .report dt, .report dd, .dispatch, .report button')]
               .every(e => e.scrollWidth <= e.clientWidth + 1)"""), width
     p.set_viewport_size(dict(width=320, height=568))
+    assert not p.locator('#training,button#skills').count()
+    p.click('#awards')
+    expect(p.locator('.badge-entry')).to_have_count(7)
+    p.click('#back')
     p.click('#review')
     expect(p.locator('#code')).to_have_value('0.3.14/2127001/0/0/1/0000024--/A-BB-ACB-BAA-RCC-C-BB-AC-BA')
     p.click('#close')
+    p.click('#new')
+    p.click('#preferences')
+    expect(p.locator('.voyage-return #result')).to_be_visible()
+    p.click('#result')
+    expect(p.locator('#review')).to_be_visible()
     p.close()
-    print('PASS old preference, large report and log', flush=True)
+    print('PASS old preference, large report, achievements and log', flush=True)
 
 
 if __name__ == '__main__':

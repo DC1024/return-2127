@@ -24,9 +24,10 @@ def settings(browser, width, height):
     assert loc('.reading legend').evaluate_all("els=>els.map(e=>e.firstChild.data)") == [
         '字号', '掷骰动画', '星光闪烁']
     expect(loc('.reading').last).to_contain_text('系统当前为静止')
-    assert loc('#inner button').last.get_attribute('id') == 'transfer'
+    expect(loc('#transfer')).to_have_count(1)
+    expect(loc('#transfer')).to_be_enabled()
     buttons = loc('.voyage-actions').first.locator('button')
-    assert buttons.evaluate_all('els=>els.map(e=>e.id)') == ['log','awards','manage','loadout-next']
+    assert buttons.evaluate_all('els=>els.map(e=>e.id)') == ['log','awards','transfer','loadout-next']
     for size in ('small','medium','large'):
         hit(f'[name=text-size][value={size}]')
         assert buttons.evaluate_all("""els=>{
@@ -51,7 +52,7 @@ def settings(browser, width, height):
     hit('#preferences')
     expect(loc('[name=star-mode][value=off]')).to_be_checked()
     expect(loc('[name=text-size][value=large]')).to_be_checked()
-    for button in ('log','awards','manage','loadout-next'):
+    for button in ('log','awards','loadout-next'):
         hit('#'+button)
         expect(loc('#panel-title')).not_to_have_text('航程设置')
         hit('#close')
@@ -65,9 +66,18 @@ def settings(browser, width, height):
         hit('#'+action)
         if action == 'import':
             expect(loc('#panel')).to_contain_text('成长已迁入')
+            expect(loc('#panel-title')).to_have_text('迁移完成')
             hit('#close')
         hit('#preferences')
-        expect(loc('#transfer')).to_have_count(1 if action == 'back' else 0)
+        expect(loc('#transfer')).to_have_count(1)
+        assert loc('#transfer').is_disabled() == (action == 'import')
+    page.reload()
+    hit('#lessons')
+    expect(loc('#panel')).to_contain_text('已学专长 2/3')
+    expect(loc('.lesson .requirement')).to_have_count(1)
+    hit('#back')
+    hit('#preferences')
+    expect(loc('#transfer')).to_be_disabled()
     assert not errors, errors
     page.close()
     print('PASS layout, starlight, four buttons, cancel and confirm import', width, flush=True)

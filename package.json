@@ -7,7 +7,7 @@
     "build": "node build.mjs",
     "check": "tsc --noEmit",
     "test": "node test/coverage.mjs && node test/audit.mjs && node test/journey.mjs && node test/rim.mjs && node test/navigation.mjs && node test/simulation.mjs && node test/achievements.mjs && node test/joint.mjs && node test/growth.mjs && node test/story.mjs && node test/withdraw.mjs && node test/stationChoices.mjs && node test/miheExpansion.mjs && node test/actionAvailability.mjs && node test/voyageReport.mjs && node test/miheNext.mjs && node test/firstContact.mjs && node test/echoRecorder.mjs && node test/silentRoute.mjs",
-    "smoke": "python test/echoRecorder.py && python test/smoke.py && python test/miheExpansion.py && python test/actionAvailability.py && python test/voyageReport.py && python test/miheNext.py && python test/firstContact.py && python test/nextCandidate.py && python test/silentRoute.py && python test/readingPreferences.py && python test/settingsLayout.py",
+    "smoke": "python test/echoRecorder.py && python test/smoke.py && python test/miheExpansion.py && python test/actionAvailability.py && python test/voyageReport.py && python test/miheNext.py && python test/firstContact.py && python test/nextCandidate.py && python test/silentRoute.py && python test/readingPreferences.py && python test/settingsLayout.py && python test/pageRoles.py",
     "pages": "npm run build && node -e \"require('node:fs').copyFileSync('2127-v'+require('./package.json').version+'.html','docs/index.html')\""
   },
   "devDependencies": {

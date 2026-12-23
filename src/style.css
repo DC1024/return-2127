@@ -17,7 +17,7 @@ header{display:grid;align-items:center;grid-template-columns:auto 1fr;gap:5px 12
 @media(min-width:761px){header{position:sticky;top:0;z-index:7;background:#1c2131;padding:8px 0;margin-bottom:15px;box-shadow:0 1px 0 var(--line)}}
 #status{grid-row:2;color:var(--muted);font-size:calc(13px * var(--text-scale));font-variant-numeric:tabular-nums}
 header nav{grid-area:1/2/3/3;justify-self:end}
-#skills{font-weight:600;color:var(--amber);overflow-wrap:anywhere}
+#skills{display:flex;align-items:center;justify-content:center;gap:5px;font-size:calc(13px * var(--text-scale));font-weight:600;color:var(--amber);overflow-wrap:anywhere}
 .preferences{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
 .preferences button{display:flex;align-items:center;justify-content:center;gap:7px;padding-inline:4px}
 .brand{gap:14px;color:var(--amber)}
@@ -195,7 +195,6 @@ dialog .actions{margin-top:12px}
 }
 
 /* The training panel shares both reading palettes. */
-#training{color:var(--amber);border-color:var(--amber)}
 .wallet{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 0 4px;color:var(--cyan)}
 .wallet b{font:700 calc(26px * var(--text-scale)) var(--mono);margin-left:5px;color:var(--amber)}
 .lesson,.gear-entry,.badge-entry{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:12px;border-top:1px solid var(--line);padding:16px 0}
@@ -469,9 +468,15 @@ svg.earth-light{height:48px;width:48px;flex:none;stroke:none}
 .voyage-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .voyage-actions button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:44px;padding-inline:6px;white-space:normal;overflow-wrap:anywhere;text-wrap:balance}
 .voyage-actions svg{flex:none}
-.voyage-actions :is(#toMenu,#result){grid-column:1/-1}
-.import-action{border-top:1px solid var(--line);padding-top:16px;margin-top:20px}
-.import-action button{width:100%}
+.voyage-return{margin-top:10px}
+.voyage-return button{width:100%}
+#transfer:disabled{opacity:.7;color:var(--muted);background:transparent;border-color:var(--line);cursor:default}
+#import-error:not(:empty){color:var(--amber)}
+#training-notice:empty{display:none}
+#growth-history{margin:20px 0 18px;border-block:1px solid var(--line);padding-block:12px}
+#growth-history summary{font-size:calc(18px * var(--text-scale));font-weight:650;color:var(--amber);cursor:pointer}
+#growth-history summary small{float:right;color:var(--muted);font-size:calc(14px * var(--text-scale));font-weight:400;line-height:2.1}
+@media(max-width:400px){#growth-history summary small{float:none;display:block;padding-left:1.4em}}
 .scene.folded{display:none}
 #banner-back{min-height:44px;margin:6px auto 0;display:block;border:none;background:transparent;color:var(--cyan)}
 #banner-back[hidden]{display:none}

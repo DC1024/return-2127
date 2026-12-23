@@ -9,7 +9,7 @@ import { records, reason } from './evidence.ts'
 import { departureHint, failureHint } from './guidance.ts'
 import { account, affordable, embark, points, post, tuition } from './account.ts'
 import { bonusFor, emptyKit, initialPlan, jobs, selected, status, tasks } from './logbook.ts'
-import { catalog, describe, field, gear, outfit } from './outfit.ts'
+import { describe, field, gear, outfit } from './outfit.ts'
 import { achievements, achieved, recordAchievements } from './achievements.ts'
 import { achievementIcon } from './achievementIcon.ts'
 import { disabled, readSimulation, refill, simulationKey, snapshot, titleSequence } from './simulation.ts'
@@ -291,13 +291,11 @@ function hud() {
   }
   $('sim-bar').hidden = !s.simulation
   $('refill').hidden = !s.simulation?.refill || !!s.end || data.intro || dreamFrame >= 0
-  ;($('skills') as HTMLButtonElement).disabled = !!s.simulation
   $('level').textContent = difficultyNames[s.difficulty]
   theme()
   sound()
   set('skills', svg('M10 2l2 5 6 1-4 4 1 6-5-3-5 3 1-6-4-4 6-1Z') + '专长 · ' + getSkills(s.mask).length)
-  $('skills').title = '航迹余额 ' + balance(data) + ' · 查看专长'
-  $('skills').setAttribute('aria-label', '航迹与专长，可用航迹 ' + balance(data))
+  $('skills').title = '航迹余额 ' + balance(data)
   $('energy').setAttribute('aria-label', '体力 ' + energy(s))
   set('energy', energyIcon + '体力<b>' + energy(s) + '</b>')
   $('energy').title = '体力 ' + energy(s) + ' / ' + capacity + ' · 低至 2 点可放弃普通事件休息'
@@ -631,7 +629,6 @@ function renderCard() {
       f.body,
       '<div class="progress"><div></div></div><div class="actions">' +
         btn('skip', '跳过开场') +
-        (s.simulation ? '' : btn('training', '专长 · ' + getSkills(s.mask).length)) +
         btn('advance', frame ? '进入航程' : '下一幕', true) +
         '</div>',
     )
@@ -697,7 +694,7 @@ function renderCard() {
       (localNotes(s).length?'<h3>沿途留下的事</h3><p>'+localNotes(s).join('<br>')+'</p>':'')+
       (s.plan && !s.storyGrowth ? '<p>返航日志 · '+status(s)+'</p>' : '') +
       (data.awards?.length ? '<p>本局解锁 · ' + data.awards.map(i=>achievements[i][0]).join('、') + '</p>' : '') +
-      '<div class="actions">' + btn('awards', '成就') + btn('review', '航行日志') + btn('training', '专长') +
+      '<div class="actions">' + btn('awards', '成就') + btn('review', '航行日志') +
       btn('new', '返回首页', true) + '</div></div>')
     paintReport($('finale') as HTMLCanvasElement, s.end === 'earth')
     verdict(document.querySelector<HTMLElement>('.epilogue')!)
@@ -910,7 +907,7 @@ const icons = [
   'M14 2a5 5 0 0 0-6 6L2 14l4 4 6-6a5 5 0 0 0 6-6l-4 3-3-3Z',
   'M17 3 12 17 9 11 3 8Z M3 17l3-3',
 ]
-function training(notice = '') {
+function training() {
   const a=account(), learnedMask=data.owned|a.trained
   const next=[
     has(s,'cargoExam')?'保留签回的工票、重量底联或冷库回执，转运港按原单对账。':'搭货船，在环带中转站或白栈港接周领班的交接考核。',
@@ -925,10 +922,7 @@ function training(notice = '') {
   }).join('')
   modal('剧情专长', '<h3>已学专长 '+getSkills(learnedMask).length+'/3</h3><p>每项各占一席，最多掌握三项。</p>'+
     (active(data)?'<p>本局已锁定：'+(getSkills(s.mask).join('、')||'无')+'。仅可查看，新学专长下局生效。</p>':'')+
-    (notice?'<p>'+notice+'</p>':'')+rows+catalog(s)+
-    '<h3>成长记录 · 技能点 '+points(a)+'</h3>'+
-    Object.entries(a.paid).reverse().map(([id,j])=>'<p class="growth-line">'+jobs[j][1]+' · +1<small>航次 '+id.slice(0,8)+'</small></p>').join('')+
-    '<div class="actions">'+btn('awards','成就')+btn('back','返回',true)+(canImport(data)?btn('transfer','迁移旧档'):'')+'</div>')
+    rows+'<div class="actions">'+btn('back','返回',true)+'</div>')
 }
 let trainingTimer=0
 function trainingNotice(message:string) {
@@ -941,8 +935,8 @@ function trainingNotice(message:string) {
     trainingTimer=window.setTimeout(()=>{ if (notice.textContent===message) notice.textContent='' },4500)
   })
 }
-function loadoutPanel() {
-  modal('新航程配装',outfit(s,draftKit,draftPlan)+
+function loadoutPanel(historyOpen=false) {
+  modal('新航程配装',outfit(s,draftKit,draftPlan,historyOpen)+
     '<div class="actions">'+btn('nav-save','保存下局配置',true)+btn('back','取消')+'</div>')
   const notice=document.createElement('span')
   notice.id='training-notice'
@@ -952,7 +946,7 @@ function loadoutPanel() {
 }
 function repaintLoadout(selector: string) {
   const top=panel.scrollTop
-  loadoutPanel()
+  loadoutPanel(!!panel.querySelector('#growth-history[open]'))
   panel.scrollTop=top
   ;(panel.querySelector(selector + ':not(:disabled)') as HTMLButtonElement | null)?.focus()
 }
@@ -994,7 +988,7 @@ function inspectLegacy() {
         '<p>只保留成长，从新版开场重新出发。只能迁移一次。</p><div class="actions">' +
         btn('import', '确认迁移', true) +
         btn('back', '取消') +
-        '</div>',
+        '</div><p id="import-error" role="alert"></p>',
     )
   } catch {
     set('estimate', '<p id="err" role="alert">无法核对。请复制 v0.1.1 至 v0.1.4 当前航程完整的复盘码。</p>')
@@ -1059,9 +1053,10 @@ function settings() {
     readingControls() + '<div class="voyage-settings"><p>本局难度　'+difficultyNames[s.difficulty]+'<br>可用航迹 '+balance(data)+'</p>'+
     '<h3>航程与成长</h3><div class="voyage-actions">' +
     '<button id="log" class="secondary">'+svg('M4 3h13v14H4zm3 0v14m3-10h4m-4 4h4M2 7h3m-3 6h3')+'航行日志</button>' +
-      btn('awards', '成就') + btn('manage', '剧情专长') + btn('loadout-next', '下局配装') +
-      (!onHome ? btn('toMenu', '返回首页') : s.end ? btn('result', '查看结局') : '') +
-      '</div>' +
+      btn('awards', '成就') +
+      '<button class="secondary" id="transfer"' + (canImport(data) && currentSlot() ? '' : ' disabled') + '>迁移旧档</button>' +
+      btn('loadout-next', '下局配装') + '</div>' +
+      (!onHome || s.end ? '<div class="voyage-return">' + (!onHome ? btn('toMenu', '返回首页') : btn('result', '查看结局')) + '</div>' : '') +
       '<h3>画面与声音</h3><div class="voyage-actions">' +
       '<button id="theme" class="secondary"></button>' +
       '<button id="sound" class="secondary" aria-description="背景音乐《2127: Return Flight》"></button>' +
@@ -1079,8 +1074,7 @@ function settings() {
       '"><div class="actions">' +
       btn('restart', '按此种子重开') +
       btn('random', '随机种子重开') +
-      '</div><p id="err" role="alert"></p>' +
-      (canImport(data) ? '<div class="import-action">' + btn('transfer', '迁移旧档') + '</div>' : ''),
+      '</div><p id="err" role="alert"></p>',
   )
   theme()
   sound()
@@ -1308,9 +1302,6 @@ document.addEventListener('click', (e) => {
       if (onHome) menu()
       break
     case 'lessons':
-    case 'skills':
-    case 'training':
-    case 'manage':
       training()
       break
     case 'transfer':
@@ -1321,13 +1312,21 @@ document.addEventListener('click', (e) => {
       break
     case 'import':
       if (canImport(data)) {
-        importOnce(data, transferCode)
+        // Keep both the active save and the confirmation intact if another tab won the write.
+        const candidate = { ...data }
+        importOnce(candidate, transferCode)
+        if (!save(candidate)) {
+          set('import-error', '迁移未完成。存档已更新或无法写入，请刷新后核对存档。')
+          break
+        }
+        Object.assign(data, candidate)
+        stored = true
         transferCode = ''
         s = data.game
-        persist()
         if (onHome) menu()
         else show()
-        training('成长已迁入，新版将从头启程。原文件与存档保持不变。')
+        modal('迁移完成', '<p>成长已迁入，新版将从头启程。原文件与存档保持不变。</p>' +
+          '<div class="actions">' + btn('back', '返回', true) + '</div>')
       }
       break
     case 'theme':

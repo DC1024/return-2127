@@ -1,7 +1,7 @@
 import { gearIcon } from './gearIcon.ts'
 import { resultHTML } from './result.ts'
 import { account, points, tuition } from './account.ts'
-import { status, tasks } from './logbook.ts'
+import { jobs, status, tasks } from './logbook.ts'
 import type { Plan } from './logbook.ts'
 import { attributes } from './progression.ts'
 import type { Loadout } from './progression.ts'
@@ -47,7 +47,7 @@ export function catalog(s:State,kit?:Loadout) {
   return '<h3>装备图鉴 · 已发现 '+owned.size+'/'+gearIds.length+'</h3>'+(kit?
     '<button data-nav-skill="" class="secondary" aria-pressed="'+!kit.equipped+'">不携带</button>　携带装备 '+Number(!!kit.equipped)+'/1':'')+row
 }
-export function outfit(s:State,kit:Loadout,plan:Plan) {
+export function outfit(s:State,kit:Loadout,plan:Plan,historyOpen=false) {
   const a=account(), left=points(a)-tuition(kit.points)+tuition(a.levels)
   const rows=attributes.map((name,i)=>{
     const level=kit.points[i]
@@ -58,8 +58,12 @@ export function outfit(s:State,kit:Loadout,plan:Plan) {
   const review=left>=2 && tuition(kit.points)===18 ? '<h3>临行复训 · 2 点</h3><p>本局首次对应检定额外 +1。</p>'+
     ['-','0','1','2'].map(id=>'<button class="secondary" data-review="'+id+'" aria-pressed="'+(id===plan.review)+'">'+
       (id==='-'?'不复训':attributes[+id])+'</button>').join(''):''
+  const history=Object.entries(a.paid).reverse().map(([id,j])=>
+    '<p class="growth-line">'+jobs[j][1]+' · +1<small>航次 '+id.slice(0,8)+'</small></p>').join('')
   return '<h3>航行属性 · 剩余技能点 '+(left-Number(plan.review!=='-')*2)+'</h3>'+
-    '<p>三级依次花 1、2、3 点。出航时永久训练，每级对应检定 +1。可留点。</p>'+rows+review+catalog(s,kit)
+    '<p>三级依次花 1、2、3 点。出航时永久训练，每级对应检定 +1。可留点。</p>'+rows+review+catalog(s,kit)+
+    '<details id="growth-history"'+(historyOpen?' open':'')+'><summary>成长记录<small>查看技能点来源</small></summary>'+
+    (history || '<p>暂无成长记录。</p>')+'</details>'
 }
 export function field(s:State) {
   return '<p>'+status(s)+'</p>'+tasks(s).map(t=>'<button class="secondary offer" data-task="'+t.key+'" '+
