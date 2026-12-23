@@ -102,7 +102,7 @@ with sync_playwright() as w:
         assert p.locator('.intercept-warning').first.evaluate("e=>getComputedStyle(e).color")=='rgb(163, 28, 41)'
         hit('#sound')
         p.check('[name=dice-mode][value=full]')
-        p.select_option('#star-mode','off')
+        p.check('[name=star-mode][value=off]')
         hit('#loadout-next')
         hit('[data-nav-plus="1"]')
         p.locator('#training-notice',has_text='还差 1 点').wait_for()

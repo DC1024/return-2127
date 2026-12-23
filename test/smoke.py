@@ -193,7 +193,8 @@ with sync_playwright() as pw:
             open_panel('#settings')
             guard()
             if not mobile:
-                for name, initial, next_value in [('text-size', 'small', 'medium'), ('dice-mode', 'auto', 'full')]:
+                for name, initial, next_value in [('text-size', 'small', 'medium'), ('dice-mode', 'auto', 'full'),
+                                                  ('star-mode', 'auto', 'on')]:
                     p.keyboard.press('Tab')
                     assert p.evaluate("document.activeElement.name")==name,name
                     assert p.is_checked(f'[name={name}][value={initial}]')
@@ -201,7 +202,7 @@ with sync_playwright() as pw:
                     assert p.is_checked(f'[name={name}][value={next_value}]')
                     p.keyboard.press('ArrowLeft')
                     assert p.is_checked(f'[name={name}][value={initial}]')
-                for target in ['log','toMenu','awards','manage','loadout-next','theme']:
+                for target in ['log','awards','manage','loadout-next','toMenu','theme']:
                     p.keyboard.press('Tab')
                     assert p.evaluate("document.activeElement.id")==target,target
                 p.keyboard.press('Space')

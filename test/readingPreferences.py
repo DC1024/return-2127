@@ -35,8 +35,9 @@ def exercise(browser, width, height):
     def prefs(size, mode):
         expect(loc(f'[name=text-size][value={size}]')).to_be_checked()
         expect(loc(f'[name=dice-mode][value={mode}]')).to_be_checked()
-        assert loc('.reading span').all_text_contents() == ['小','中','大','跟随系统','完整动画','直接揭晓']
-        expect(loc('.reading span').last).to_be_in_viewport()
+        assert loc('.reading span').all_text_contents() == ['小','中','大','跟随系统','完整动画','直接揭晓',
+                                                           '跟随系统','开启','静止']
+        expect(loc('[name=dice-mode][value=instant] + span')).to_be_in_viewport()
         fits('settings')
 
     click('#preferences')

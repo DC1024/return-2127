@@ -151,7 +151,6 @@ dialog .actions{margin-top:12px}
 }
 @media(max-width:470px){
  .preferences{grid-template-columns:repeat(2,1fr)}
- #log{grid-column:1/-1}
  #status,.stat{font-size:calc(12px * var(--text-scale))}
  nav button{font-size:calc(13px * var(--text-scale));padding:0 6px}
  nav svg{width:16px}
@@ -290,9 +289,6 @@ dialog .entry .row{flex-wrap:wrap}
 .pips{display:flex;gap:7px}
 .pips i{width:9px;height:5px;background:var(--line)}
 .pips .lit{background:var(--amber)}
-.dice-setting{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:calc(15px * var(--text-scale));margin:12px 0}
-.dice-setting select{padding:8px 6px;font:inherit;min-height:44px;color:var(--paper);background:transparent;border:1px solid var(--muted);border-radius:5px}
-.dice-setting option{background:Canvas;color:CanvasText}
 #content>.verdict{color:var(--cyan);border-color:currentColor;padding:12px 16px;line-height:1.3}
 .verdict strong,.verdict b{font-size:calc(21px * var(--text-scale))}
 .verdict b{margin-left:auto}
@@ -470,10 +466,12 @@ svg.earth-light{height:48px;width:48px;flex:none;stroke:none}
 .voyage-settings ul{padding-left:1.3em;line-height:1.65}
 .voyage-settings li+li{margin-top:.45em}
 .voyage-settings .voyage-meta{font-size:calc(14px * var(--text-scale));color:var(--muted)}
-.voyage-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:10px}
-.voyage-actions button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding-inline:6px}
-.voyage-settings .dice-setting{flex-wrap:wrap}
-.voyage-settings select{max-width:100%}
+.voyage-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.voyage-actions button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:44px;padding-inline:6px;white-space:normal;overflow-wrap:anywhere;text-wrap:balance}
+.voyage-actions svg{flex:none}
+.voyage-actions :is(#toMenu,#result){grid-column:1/-1}
+.import-action{border-top:1px solid var(--line);padding-top:16px;margin-top:20px}
+.import-action button{width:100%}
 .scene.folded{display:none}
 #banner-back{min-height:44px;margin:6px auto 0;display:block;border:none;background:transparent;color:var(--cyan)}
 #banner-back[hidden]{display:none}
@@ -565,5 +563,5 @@ svg.earth-light{height:48px;width:48px;flex:none;stroke:none}
  :root:not([data-size=small]) #compact svg{display:none}
  :root:not([data-size=small]) .verdict{flex-wrap:wrap}
  :root:not([data-size=small]) .verdict>div{flex:1}
- :root[data-size=large] .reading:has([name=dice-mode])>div{grid-template-columns:1fr}
+ :root[data-size=large] .reading:has([name=dice-mode],[name=star-mode])>div{grid-template-columns:1fr}
 }

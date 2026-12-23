@@ -525,6 +525,7 @@ let rolling = false
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const sizePref = 'return2127.textSize'
 const sizes = { small: '小', medium: '中', large: '大' }
+const starModes = { auto: '跟随系统', on: '开启', off: '静止' }
 const motions = { auto: '跟随系统', full: '完整动画', instant: '直接揭晓' }
 function applySize(value: string) {
   document.documentElement.dataset.size = value === 'large' || value === 'medium' ? value : 'small'
@@ -1028,11 +1029,13 @@ function readingControls() {
       (value === current ? ' checked' : '') + '><span>' + label + '</span></label>'
     ).join('') + '</div></fieldset>'
   return group('text-size', '字号', sizes, document.documentElement.dataset.size!) +
-    group('dice-mode', '掷骰动画', motions, diceMode, reduceMotion.matches ? '系统当前为轻柔' : '系统当前为完整')
+    group('dice-mode', '掷骰动画', motions, diceMode, reduceMotion.matches ? '系统当前为轻柔' : '系统当前为完整') +
+    group('star-mode', '星光闪烁', starModes, sky.preference(), reduceMotion.matches ? '系统当前为静止' : '系统当前为开启')
 }
 panel.addEventListener('change', e => {
   const input = e.target
   if (!(input instanceof HTMLInputElement) || !input.checked) return
+  if (input.name === 'star-mode') return sky.setMode(input.value)
   if (input.name === 'text-size') {
     applySize(input.value)
     resourceVisibility()
@@ -1056,17 +1059,13 @@ function settings() {
     readingControls() + '<div class="voyage-settings"><p>本局难度　'+difficultyNames[s.difficulty]+'<br>可用航迹 '+balance(data)+'</p>'+
     '<h3>航程与成长</h3><div class="voyage-actions">' +
     '<button id="log" class="secondary">'+svg('M4 3h13v14H4zm3 0v14m3-10h4m-4 4h4M2 7h3m-3 6h3')+'航行日志</button>' +
-      (!onHome ? btn('toMenu', '返回首页') : s.end ? btn('result', '查看结局') : '') +
       btn('awards', '成就') + btn('manage', '剧情专长') + btn('loadout-next', '下局配装') +
-      (canImport(data) ? btn('transfer', '迁移旧档') : '') +
+      (!onHome ? btn('toMenu', '返回首页') : s.end ? btn('result', '查看结局') : '') +
       '</div>' +
       '<h3>画面与声音</h3><div class="voyage-actions">' +
       '<button id="theme" class="secondary"></button>' +
       '<button id="sound" class="secondary" aria-description="背景音乐《2127: Return Flight》"></button>' +
       '</div>' +
-      '<label class="dice-setting">星光闪烁<select id="star-mode">' +
-      '<option value="auto">跟随系统（' + (reduceMotion.matches ? '静止' : '开启') + '）</option>' +
-      '<option value="on">开启</option><option value="off">静止</option></select></label>' +
       '<h3>航行提示</h3><ul><li>首页难度只影响新航程。</li>' +
       '<li>部分港口能恢复体力。有休息选项时，可以放弃机会换取体力。撤离不会恢复体力。</li>' +
       '<li>行动前看好成功率和代价，失败也可能有消耗。</li>' +
@@ -1080,11 +1079,9 @@ function settings() {
       '"><div class="actions">' +
       btn('restart', '按此种子重开') +
       btn('random', '随机种子重开') +
-      '</div><p id="err" role="alert"></p>',
+      '</div><p id="err" role="alert"></p>' +
+      (canImport(data) ? '<div class="import-action">' + btn('transfer', '迁移旧档') + '</div>' : ''),
   )
-  const starMode = $('star-mode') as HTMLSelectElement
-  starMode.value = sky.preference()
-  starMode.onchange = () => sky.setMode(starMode.value)
   theme()
   sound()
 }
