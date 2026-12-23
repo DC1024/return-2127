@@ -473,10 +473,27 @@ svg.earth-light{height:48px;width:48px;flex:none;stroke:none}
 #transfer:disabled{opacity:.7;color:var(--muted);background:transparent;border-color:var(--line);cursor:default}
 #import-error:not(:empty){color:var(--amber)}
 #training-notice:empty{display:none}
-#growth-history{margin:20px 0 18px;border-block:1px solid var(--line);padding-block:12px}
-#growth-history summary{font-size:calc(18px * var(--text-scale));font-weight:650;color:var(--amber);cursor:pointer}
-#growth-history summary small{float:right;color:var(--muted);font-size:calc(14px * var(--text-scale));font-weight:400;line-height:2.1}
-@media(max-width:400px){#growth-history summary small{float:none;display:block;padding-left:1.4em}}
+.loadout-section{border-bottom:1px solid var(--line)}
+.loadout-section[open]{padding-bottom:12px}
+.loadout-section>summary{display:block;position:relative;list-style:none;padding:13px 0 13px 1.23em;cursor:pointer;font-weight:650;font-size:calc(18px * var(--text-scale));line-height:1.45;color:var(--amber);text-wrap:balance}
+.loadout-section>summary::-webkit-details-marker{display:none}
+.loadout-section>summary::before{content:"";position:absolute;left:.08em;top:calc(50% - .35em);width:.7em;height:.7em;clip-path:polygon(7% 0,100% 50%,7% 100%);background:currentColor}
+.loadout-section[open]>summary::before{transform:rotate(90deg)}
+.loadout-section>summary:focus{outline:2px solid var(--amber);outline-offset:-2px;border-radius:4px}
+.loadout-section>summary:hover{background:color-mix(in srgb,var(--amber) 6%,transparent)}
+.loadout-section>summary>span{display:inline-block}
+.loadout-section>summary+p{margin-top:0}
+#gear-catalog>.gear-entry:first-of-type{margin-top:12px}
+#gear-catalog>.gear-entry:last-child{padding-bottom:2px}
+.nav-stat b{display:flex;align-items:center;gap:10px}
+.nav-stat .attribute-icon{flex:none;width:1.55em;height:1.55em;stroke-width:1.9;stroke-linecap:round;color:var(--amber)}
+#panel:has(.loadout-section){scroll-padding-top:5em}
+#review-options button{margin:0 5px 5px 0}
+@media(max-width:400px){
+ .nav-stat b{gap:5px}
+ .nav-stat .attribute-icon{width:1.32em;height:1.32em}
+ .loadout-section>summary{font-size:calc(16px * var(--text-scale))}
+}
 .scene.folded{display:none}
 #banner-back{min-height:44px;margin:6px auto 0;display:block;border:none;background:transparent;color:var(--cyan)}
 #banner-back[hidden]{display:none}
@@ -527,7 +544,22 @@ svg.earth-light{height:48px;width:48px;flex:none;stroke:none}
 .reading span{display:grid;place-items:center;min-height:44px;padding:7px 2px;border-radius:5px;border:1px solid var(--line);font-size:calc(15px * var(--text-scale));line-height:1.4;text-align:center;text-wrap:balance}
 .reading input:checked+span{background:var(--cyan);border-color:var(--cyan);color:#101b28;font-weight:700;box-shadow:inset 0 -3px #0003}
 [data-theme=day] .reading input:checked+span{color:#fff}
-.reading input:focus-visible+span{outline:2px solid var(--amber);outline-offset:2px}
+.reading input[name$="-mode"][value=auto]+span{--selected:#8bc5ff}
+.reading input:is([value=full],[value=on])+span{--selected:#ffda70}
+.reading input:is([value=instant],[value=off])+span{--selected:#ff9188}
+.reading input[name$="-mode"]:checked+span{background:var(--selected);border-color:var(--selected)}
+[data-theme=day] .reading input[name$="-mode"][value=auto]+span{--selected:#20659e}
+[data-theme=day] .reading input:is([value=instant],[value=off])+span{--selected:#ac3542}
+[data-theme=day] .reading input:is([value=full],[value=on]):checked+span{color:#392608;border-color:#926610}
+.reading input[name$="-mode"]:checked+span::after{content:"";position:absolute;left:calc(50% - 3.25em);top:calc(50% - .4em);width:.32em;height:.6em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+@media(max-width:490px){
+ .reading input[name$="-mode"]:checked+span::after{left:calc(50% - 11px);top:auto;bottom:4px;width:22px;height:0;border-width:0 0 2px;transform:none}
+}
+@media(forced-colors:active){
+ .reading input:checked+span{outline:2px solid Highlight;outline-offset:-3px}
+ .loadout-section>summary::before{forced-color-adjust:none;color:ButtonText}
+}
+.reading input:focus-visible+span,.reading input[name$="-mode"]:focus+span{outline:2px solid var(--amber);outline-offset:2px}
 .reading+.voyage-settings{border-top:1px solid var(--line);padding-top:8px}
 @media(max-width:370px){
  .reading>div{gap:4px}

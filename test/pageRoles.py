@@ -53,7 +53,7 @@ def roles(browser, width, height):
         expect(loc('.gear-entry')).to_have_count(3)
         expect(loc('.gear-entry').last).to_contain_text('货运凭据')
         expect(loc('#growth-history[open]')).to_have_count(0)
-        assert loc('#inner').evaluate("""e=>e.querySelector('.gear-entry:last-of-type')
+        assert loc('#inner').evaluate("""e=>e.querySelector('#gear-catalog')
           .nextElementSibling.id==='growth-history' && e.querySelector('#growth-history + .actions #nav-save')!==null""")
         hit('#growth-history summary')
         expect(loc('#growth-history')).to_contain_text('暂无成长记录')

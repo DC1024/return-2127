@@ -9,7 +9,7 @@ import { records, reason } from './evidence.ts'
 import { departureHint, failureHint } from './guidance.ts'
 import { account, affordable, embark, points, post, tuition } from './account.ts'
 import { bonusFor, emptyKit, initialPlan, jobs, selected, status, tasks } from './logbook.ts'
-import { describe, field, gear, outfit } from './outfit.ts'
+import { describe, field, gear, outfit, refreshOutfit } from './outfit.ts'
 import { achievements, achieved, recordAchievements } from './achievements.ts'
 import { achievementIcon } from './achievementIcon.ts'
 import { disabled, readSimulation, refill, simulationKey, snapshot, titleSequence } from './simulation.ts'
@@ -924,31 +924,28 @@ function training() {
     (active(data)?'<p>本局已锁定：'+(getSkills(s.mask).join('、')||'无')+'。仅可查看，新学专长下局生效。</p>':'')+
     rows+'<div class="actions">'+btn('back','返回',true)+'</div>')
 }
-let trainingTimer=0
+let trainingTimer=0, trainingFrame=0
 function trainingNotice(message:string) {
   const notice=$('training-notice')
   notice.textContent=''
-  requestAnimationFrame(()=>{
+  cancelAnimationFrame(trainingFrame)
+  if (!message) return
+  trainingFrame=requestAnimationFrame(()=>{
     if (!notice.isConnected) return
     notice.textContent=message
     window.clearTimeout(trainingTimer)
     trainingTimer=window.setTimeout(()=>{ if (notice.textContent===message) notice.textContent='' },4500)
   })
 }
-function loadoutPanel(historyOpen=false) {
-  modal('新航程配装',outfit(s,draftKit,draftPlan,historyOpen)+
+function loadoutPanel() {
+  modal('新航程配装',outfit(s,draftKit)+
     '<div class="actions">'+btn('nav-save','保存下局配置',true)+btn('back','取消')+'</div>')
+  refreshOutfit(panel,draftKit,draftPlan)
   const notice=document.createElement('span')
   notice.id='training-notice'
   notice.setAttribute('role','status')
   notice.setAttribute('aria-atomic','true')
   panel.querySelector('.top')!.append(notice)
-}
-function repaintLoadout(selector: string) {
-  const top=panel.scrollTop
-  loadoutPanel(!!panel.querySelector('#growth-history[open]'))
-  panel.scrollTop=top
-  ;(panel.querySelector(selector + ':not(:disabled)') as HTMLButtonElement | null)?.focus()
 }
 
 function transfer() {
@@ -1199,13 +1196,15 @@ document.addEventListener('click', (e) => {
   }
   if (button.dataset.review) {
     draftPlan.review=button.dataset.review
-    repaintLoadout('[data-review="'+draftPlan.review+'"]')
+    trainingNotice('')
+    refreshOutfit(panel,draftKit,draftPlan)
     return
   }
   if (button.dataset.navSkill !== undefined) {
     const equip = button.dataset.navSkill as NavSkill | ''
     if (!equip || navigationCatalog().has(equip)) draftKit.equipped = equip
-    repaintLoadout('[data-nav-skill="' + equip + '"]')
+    trainingNotice('')
+    refreshOutfit(panel,draftKit,draftPlan)
     return
   }
   if (button.dataset.navMinus !== undefined || button.dataset.navPlus !== undefined) {
@@ -1224,7 +1223,8 @@ document.addEventListener('click', (e) => {
       draftKit.points[attr]++
     } else if (level>a.levels[attr]) draftKit.points[attr]--
     if (tuition(draftKit.points)<18) draftPlan.review='-'
-    repaintLoadout('[data-nav-' + (button.dataset.navMinus !== undefined ? 'minus' : 'plus') + '="' + attr + '"]')
+    trainingNotice('')
+    refreshOutfit(panel,draftKit,draftPlan)
     return
   }
   switch (button.id) {
