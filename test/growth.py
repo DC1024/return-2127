@@ -73,7 +73,7 @@ with sync_playwright() as pw:
     other=open_page(ctx)
     other.click('#resume')
     play('h')
-    assert '成长点 +1' in p.inner_text('#nav-notice')
+    assert '技能点 +1' in p.inner_text('#nav-notice')
     other.click('[data-task=h]')
     assert len(get(account)['paid'])==1
     other.close()

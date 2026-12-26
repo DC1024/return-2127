@@ -1,5 +1,4 @@
-import { miheCaseResult } from './miheExpansion.ts'
-import { reportCargoCause } from './reportCauses.ts'
+import { reportTurningPoints } from './reportCauses.ts'
 import { places } from './model.ts'
 import type { State } from './model.ts'
 
@@ -24,10 +23,7 @@ export function report(s: State, balance: number, rollLine: RegExp, difficulty: 
   const stat = (label: string, value: number | string) =>
     '<div><dt>' + label + ' </dt><dd>' + value + '</dd></div>'
   const dice = hits + misses ? '<span>掷骰　成功 ' + hits + '　失败 ' + misses + '</span>' : ''
-  const cargo = reportCargoCause(s)
-  const caseResult = miheCaseResult(s)
-  const cases = [...(caseResult ? [{choice:caseResult.cause,consequence:caseResult.effect}] : []),
-    ...(cargo ? [cargo] : [])]
+  const cases = reportTurningPoints(s)
   const explanation = cases.length
     ? '<section class="report-cause" aria-labelledby="report-cause-title"><h2 id="report-cause-title">这趟航程的选择与后果</h2>' +
       cases.map(cause => '<div class="cause-pair"><p><strong>当时</strong> ' + cause.choice +

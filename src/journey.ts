@@ -1,3 +1,5 @@
+import { receivePumpNews } from './pump.ts'
+import { echoStatus } from './evidence.ts'
 import { advanceBook, bonusFor, emptyKit, initialPlan, packPlan, parsePlan, perform } from './logbook.ts'
 import type { Plan } from './logbook.ts'
 import { jointLetter, receiveJoint } from './joint.ts'
@@ -14,7 +16,9 @@ import { attributes, navigationActions, packLoadout, unpackLoadout } from './pro
 import type { Loadout, TrialKey } from './progression.ts'
 export { awaitingDeparture, boarded, firstLeg } from './rules.ts'
 
-export const version = '0.3.15'
+export const version = '0.3.17'
+export const echoRelease = '0.3.16'
+export const contactRelease = '0.3.15'
 export const miheLateRelease = '0.3.14'
 export const miheTrialRelease = '0.3.13'
 export const stationRelease = '0.3.12'
@@ -30,7 +34,7 @@ export const rimVersion = '0.3.3'
 export const cargoVersion = '0.3.2'
 export const miheVersion = '0.3.1'
 export const previous = '0.3.0'
-export const rulesVersion = (s: State) => s.storyGrowth ? (s.originalStory ? firstStoryVersion : s.mobilePreview ? mobileVersion : s.feedbackPreview ? feedbackVersion : s.icePreview ? iceVersion : s.nextPreview ? version : s.miheLateEntry ? miheLateRelease : s.miheExpansion ? miheTrialRelease : s.stationChoices ? stationRelease : stationPreview) : s.plan ? manualVersion : s.progression ? (s.fixedNavigationDC ? fixedDCVersion : difficultyVersion) : s.rimArc ? rimVersion : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
+export const rulesVersion = (s: State) => s.storyGrowth ? (s.originalStory ? firstStoryVersion : s.mobilePreview ? mobileVersion : s.feedbackPreview ? feedbackVersion : s.icePreview ? iceVersion : s.explicitContracts ? version : s.echoRecorder ? echoRelease : s.nextPreview ? contactRelease : s.miheLateEntry ? miheLateRelease : s.miheExpansion ? miheTrialRelease : s.stationChoices ? stationRelease : stationPreview) : s.plan ? manualVersion : s.progression ? (s.fixedNavigationDC ? fixedDCVersion : difficultyVersion) : s.rimArc ? rimVersion : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
 export function ending(s: State) {
   const body = core.ending(s)
   if (!s.miheArc || s.end !== 'earth') return body
@@ -39,9 +43,9 @@ export function ending(s: State) {
 }
 export const capacity = 6
 export const energy = (s: State) => s.stamina ?? capacity
-export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1, loadout: Loadout = emptyKit(), plan: Plan = initialPlan(), storyGrowth = true): State {
-  const validated = parsePlan(packPlan(loadout,plan))
-  return { ...core.fresh(seed, start, mask, difficulty), ...(storyGrowth ? {storyGrowth:true,stationChoices:true as const,miheExpansion:true as const,miheLateEntry:true as const,nextPreview:true as const} : {}), miheArc: true, cargoArc: true, rimArc: true, progression: validated.kit, plan: validated.plan, stamina: capacity }
+export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1, loadout: Loadout = emptyKit(), plan: Plan = initialPlan(), storyGrowth = true, echoRecorder = storyGrowth, explicitContracts = echoRecorder): State {
+  const validated = parsePlan(packPlan(loadout,plan), storyGrowth && echoRecorder)
+  return { ...core.fresh(seed, start, mask, difficulty), ...(storyGrowth ? {storyGrowth:true,stationChoices:true as const,miheExpansion:true as const,miheLateEntry:true as const,nextPreview:true as const,...(echoRecorder && explicitContracts ? {explicitContracts:true as const} : {}),...(echoRecorder ? {echoRecorder:true as const} : {})} : {}), miheArc: true, cargoArc: true, rimArc: true, progression: validated.kit, plan: validated.plan, stamina: capacity }
 }
 export function legAction(s: State, forecast = false): Action {
   const n = s.station + 1
@@ -122,7 +126,7 @@ const checks: Record<string, [number, string, ('fuel' | 'fatal')?]> = {
   'SPC-02D': [3, '气密门变形，没能取出燃料芯。'],
   'SPC-05C': [7, '飞船偏离航道，再也没能恢复姿态。', 'fatal'],
   'SPC-05D': [4, '引力井边缘打滑，多耗了一格油。', 'fuel'],
-  'SPC-06D': [5, '拟合中断，修正方向耗掉一格油。', 'fuel'],
+  'SPC-06D': [5, '拟合中断，没走成捷径。修正方向耗掉一格油。', 'fuel'],
   SOSD: [4, '转运泵未能复位，最后的接管时间到了。'],
 }
 export const percent = (a: Action) => (21 - (a.dc ?? 1)) * 5
@@ -216,7 +220,14 @@ export function encounter(s: State) {
   if (id === 'EXL-05' && has(s, 'shuttle'))
     c.body += ' 穿梭艇乘客托弥禾留了两枚燃料芯，提醒巡逻风险时可以带走。'
   if (s.progression && id === 'FRT-04' && has(s, 'navEcho'))
-    c.body += '\n回波记录已存下。抵达转运港时可交给值班员核验。'
+    c.body += '\n回波记录已存下。' + echoStatus(s)
+  if (s.explicitContracts) {
+    if (id==='CAR-04') ops[0].text += '（超载期间每段多耗 1 格油）'
+    if (id==='CAR-05' && s.overload>0) ops[1].text += '（解除超载，仍需承担违约）'
+    if (id==='SPC-04') ops[3].text += '（下一段绕行多耗 1 格油）'
+    if (id==='SPC-05') ops[3].text += '（成功会错过下一站商业补给窗）'
+    if (id==='FRT-06') ops[1].text += '（成功仍增加 1 次航向错误）'
+  }
   if (s.progression && id === 'CAR-07' && has(s, 'navTransferTried'))
     c.body += '\n这班的担保没有办成，窗口仍可办理原有的转运方案。'
   c.options = ops
@@ -327,6 +338,7 @@ export function depart(s: State) {
   if (!core.awaitingDeparture(s) || !s.fuel || s.end) throw Error('不可离港')
   const arrived = commit(s, legAction(s), '-')
   if (s.plan) receiveJoint(arrived)
+  receivePumpNews(arrived)
   return advanceBook(s,arrived,'-')
 }
 export function actionFor(s: State, key: string) {
@@ -386,9 +398,12 @@ export function code(s: State) {
 }
 export function replay(raw: string): State {
   const text = raw.trim()
-  if (![version, miheLateRelease, miheTrialRelease, stationRelease, stationPreview, iceVersion, feedbackVersion, mobileVersion, firstStoryVersion, manualVersion, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
+  if (![version, echoRelease, contactRelease, miheLateRelease, miheTrialRelease, stationRelease, stationPreview, iceVersion, feedbackVersion, mobileVersion, firstStoryVersion, manualVersion, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
   const fields = text.split('/')
-  const miheRules = fields[0] === version || fields[0] === miheLateRelease || fields[0] === miheTrialRelease
+  const contracts = fields[0] === version
+  const echoRules = contracts || fields[0] === echoRelease
+  const contactRules = echoRules || fields[0] === contactRelease
+  const miheRules = contactRules || fields[0] === miheLateRelease || fields[0] === miheTrialRelease
   const story = miheRules || fields[0] === stationRelease || fields[0] === stationPreview || fields[0] === iceVersion || fields[0] === feedbackVersion || fields[0] === mobileVersion || fields[0] === firstStoryVersion
   const current = story || fields[0] === manualVersion
   const upgraded = current || fields[0] === difficultyVersion || fields[0] === fixedDCVersion
@@ -400,11 +415,11 @@ export function replay(raw: string): State {
   if (current) {
     if (!/^[0-7]$/.test(fields[3])) throw Error('专长记录无效')
     const seed = core.replay(['0.2.2',fields[1],fields[2],'0',fields[4],''].join('/'))
-    const { kit, plan } = parsePlan(fields[5])
+    const { kit, plan } = parsePlan(fields[5],echoRules)
     if (story && (plan.job!=='-' || plan.offers!=='024')) throw Error('剧情航程无需预选委托')
-    let state = fresh(seed.seed,seed.start,+fields[3],seed.difficulty,kit,plan,story)
-    if (fields[0]!==version) delete state.nextPreview
-    if (fields[0]!==version && fields[0]!==miheLateRelease) delete state.miheLateEntry
+    let state = fresh(seed.seed,seed.start,+fields[3],seed.difficulty,kit,plan,story,echoRules,contracts)
+    if (!contactRules) delete state.nextPreview
+    if (!contactRules && fields[0]!==miheLateRelease) delete state.miheLateEntry
     if (!miheRules) delete state.miheExpansion
     if (!miheRules && fields[0]!==stationRelease) delete state.stationChoices
     if (fields[0] === firstStoryVersion) state.originalStory=true

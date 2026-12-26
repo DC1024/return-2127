@@ -1,11 +1,12 @@
 """Read the offline first-contact scenes at desktop and phone widths."""
-import os
+import json, os
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
 file = Path(os.environ.get('TEST_HTML', root / 'docs/index.html')).resolve()
+slot = 'return2127.' + json.loads((root/'package.json').read_text())['version']
 prefix = '0.3.15/42/0/0/0/0000024--/B-BCBC-CBB-ACC-BCB-BC-AB-BBC-'
 with sync_playwright() as p:
     for engine in os.environ.get('ENGINES', 'chromium webkit').split():
@@ -26,7 +27,7 @@ with sync_playwright() as p:
             def fuel():
                 return page.inner_text('#fuel b')
             def replay_code():
-                return page.evaluate("JSON.parse(localStorage.getItem('return2127.0.3.15')).code")
+                return page.evaluate("key=>JSON.parse(localStorage.getItem(key)).code", slot)
             def narrow():
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             assert event() == 'MAIN-02' and fuel() == '1'

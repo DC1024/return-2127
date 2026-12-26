@@ -42,6 +42,7 @@ export function mihe(s: State, c: Card) {
       b.text = '留下核名单，跟弥禾交换工号，再搭货船。'
       b.meet = 'res'
       b.result = '最后一个人领到了床号。弥禾记下我的工号，给了我值班台的频率，又领我去见周领班。我用夜勤换了货船的铺位。'
+      if (s.explicitContracts && !reachable(s,'frt')) b.result += '我只拿到临时铺号，没拿到周领班的联络频率。'
       if (!h('paper')) {
         third.text = '把检票口刚核准的班次写上公示板，再登船。'
         third.result = '我把开船时间写得足够大。队尾的人抬起头，朝正确的闸口走去。'

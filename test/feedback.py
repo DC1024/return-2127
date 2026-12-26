@@ -121,14 +121,14 @@ with sync_playwright() as pw:
     for setting in ['full','instant']:
         p=load(320,568,'2127001/3/7/1/A-AA-AAA-',True)
         p.click('#settings')
-        p.select_option('#dice-mode',setting)
+        p.check(f'[name=dice-mode][value={setting}]')
         assert p.evaluate("localStorage.getItem('return2127.diceMotion')")==setting
         assert p.eval_on_selector('#panel','el=>el.scrollWidth<=el.clientWidth')
         p.click('#close')
         p.reload()
         p.click('#resume')
         p.click('#settings')
-        assert p.input_value('#dice-mode')==setting
+        assert p.is_checked(f'[name=dice-mode][value={setting}]')
         p.click('#close')
         if setting=='full':
             roll(p,'click','A','掷出 15 加成 +0 · 需要 ≥5 成功',stall=820)

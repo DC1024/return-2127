@@ -84,22 +84,24 @@ with sync_playwright() as pw:
     p.tap('#save-mode')
     p.tap('#begin')
     assert state()['started'] and state()['code']==current+'/42/4/0/2/0000024--/'
-    locked('#training')
+    assert not p.locator('#training').count()
     p.tap('#skip')
     assert p.get_attribute('#content','data-event')=='MAIN-01'
     choices=p.locator('[data-key]').all_inner_texts()
     assert len(choices)>=3
     original=raw()
-    locked('#skills')
+    assert p.locator('#skills').evaluate('e=>e.tagName==="SPAN"')
     p.tap('#settings')
-    locked('#manage')
+    assert not p.locator('#manage').count() and p.is_disabled('#transfer')
+    p.tap('#close')
     p.tap('#home')
     p.tap('#difficulty')
     p.tap('[data-mode="0"]')
     p.tap('#save-mode')
     locked('#lessons')
     p.tap('#preferences')
-    locked('#manage')
+    assert not p.locator('#manage').count() and p.is_disabled('#transfer')
+    p.tap('#close')
     assert '困难' in p.inner_text('#checkpoint')
     p.keyboard.press('a')
     p.tap('#begin')
@@ -134,7 +136,8 @@ with sync_playwright() as pw:
     p.tap('#resume')
     assert state()['code']==old and state()['owned']==3
     assert p.get_attribute('#content','data-event')!='intro'
-    p.tap('#skills')
+    p.tap('#home')
+    p.tap('#lessons')
     assert not p.locator('[data-learn]').count() and p.locator('.lesson').count()==3
     assert '本局已锁定：航港调度。' in p.inner_text('#panel')
     p.close()
