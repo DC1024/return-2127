@@ -22,6 +22,9 @@ for (const [seed, path, rng, won] of [
     const data = read()
     const s = data.game
     assert.equal(s.id, 'SPC-06')
+    const dropped = s.history.some(h=>h.id==='CAR-05' && h.key==='B')
+    assert.equal(dropped,seed===7)
+    assert.equal(s.fuel, version==='0.3.17' && dropped ? 5 : 3)
     assert.equal(s.station, 6)
     assert.equal(code(s), raw)
     assert.equal(actionFor(replay(raw.replace('/0/4/', '/0/0/')), 'D'), undefined)

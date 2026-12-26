@@ -90,14 +90,15 @@ def exercise(browser, width, height, target=url, capture=None):
         if capture and seed == 7:
             capture(page)
         success = seed == 7
-        assert balances() == (['3', '5', '5'] if success else ['3', '4', '5'])
+        # Seed 7 drops the ore at CAR-05 B, saving two legs of overload from v0.3.17.
+        assert balances() == (['5', '5', '5'] if success else ['3', '4', '5'])
         play('D')
         assert saved() == before + 'D'
         outcome = '经静默航路直达第 8 站「星图外缘」，略过了第 7 站「最后的转运港」' if success else '没走成捷径。修正方向耗掉一格油'
         expect(loc('#content')).to_contain_text(outcome)
         expect(loc('.verdict')).to_contain_text('成功' if success else '失败')
         resume()
-        assert balances() == (['3', '4', '5'] if success else ['2', '3', '5'])
+        assert balances() == (['5', '4', '5'] if success else ['2', '3', '5'])
         if success:
             expect(loc('#stations')).to_have_accessible_name('第 8 站，第 7 站「最后的转运港」已略过')
             expect(loc('#stations .skipped')).to_have_text('7 略过')
