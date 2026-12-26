@@ -22,7 +22,7 @@ const stories:Record<string,[string,Portrait,string]> = {
   m:['冰环的潮窗','self','冰屑一阵阵扫过舷窗。导航仪里还留着白栈港校过的零点，正好用来量一量两阵冰潮之间的间隔。'],
   n:['盲区领航考核','self','我把实测的潮窗调到领航台上。这一趟只考核盲区领航，之后仍要自己选定航向。'],
   o:['接收机里的底噪','rim','夏岚接通了频道。「把校过的接收机接进来。咱们各录一段底噪，听听差在哪儿。」'],
-  p:['中继坞的约定','rim','夏岚在中继坞等我。她把两份信号记录摆在一起，朝我招了招手。「带着上回核过的记录吗？」'],
+  p:['中继坞的约定','rim','夏岚在中继坞等我，把两份信号记录摆在一起，朝我招了招手。「带着上回核过的记录吗？」'],
   s:['最后一张承运联','frt','周领班在货运柜台后翻开工号簿。「你那张承运联，拿来对一下吧。」'],
 }
 export function stationScenes(g:State,view?:StationView) {
@@ -34,7 +34,9 @@ export function stationScenes(g:State,view?:StationView) {
     // or the cargo handoff gains documentary evidence.
     const variant=key==='h'?cargoEvidence(g):rows.every(r=>!locked(g,r))
     const [title,face,intro]=stories[key]??['沿途交谈','self',t.label]
-    const body=g.stationChoices && key==='m' && g.flags.includes('local:fB')
+    const body=g.explicitContracts && key==='i'
+      ? intro+' 隔壁供水机也坏了。两台泵等着用我手里这只新阀。'
+      : g.stationChoices && key==='m' && g.flags.includes('local:fB')
       ? '后船跟我对过同一盏灯。'+intro
       : g.stationChoices && key==='n' && g.flags.includes('local:mB')
       ? '副镜已经还了，手里还留着九十秒的读数。'+intro

@@ -86,7 +86,7 @@ export function tasks(s:State) {
     if (h('zeroed')) add('m','按校准零点实测冰环潮窗','我比过两次遮光，记下北侧能过船的九十秒。',['measured'])
     if (h('measured')) add('n','按实测窗口亲自领航穿过盲区','我盯着秒针，在阴影收拢前把船带出窄缝。',['crossed'],1)
     if (rim && h('calibrated') && !h('rimSignalVerified'))
-      add('o','与夏岚比对底噪，辨认冰环假引导','两次底噪完全重合，满格信号只是录音。夏岚让我到赤苔坞找她。',['rimSignalVerified'])
+      add('o','与夏岚比对底噪，辨认冰环假引导','两次底噪完全重合，满格信号只是录音。夏岚约我在赤苔坞碰面。',['rimSignalVerified'])
   }
   if (n===5) {
     if (job==='2' && h('swapped') && !h('fault'))

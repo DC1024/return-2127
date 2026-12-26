@@ -1,3 +1,5 @@
+import { receivePumpNews } from './pump.ts'
+import { echoStatus } from './evidence.ts'
 import { advanceBook, bonusFor, emptyKit, initialPlan, packPlan, parsePlan, perform } from './logbook.ts'
 import type { Plan } from './logbook.ts'
 import { jointLetter, receiveJoint } from './joint.ts'
@@ -218,7 +220,14 @@ export function encounter(s: State) {
   if (id === 'EXL-05' && has(s, 'shuttle'))
     c.body += ' 穿梭艇乘客托弥禾留了两枚燃料芯，提醒巡逻风险时可以带走。'
   if (s.progression && id === 'FRT-04' && has(s, 'navEcho'))
-    c.body += '\n回波记录已存下。抵达转运港时可交给值班员核验。'
+    c.body += '\n回波记录已存下。' + echoStatus(s)
+  if (s.explicitContracts) {
+    if (id==='CAR-04') ops[0].text += '（超载期间每段多耗 1 格油）'
+    if (id==='CAR-05' && s.overload>0) ops[1].text += '（解除超载，仍需承担违约）'
+    if (id==='SPC-04') ops[3].text += '（下一段绕行多耗 1 格油）'
+    if (id==='SPC-05') ops[3].text += '（成功会错过下一站商业补给窗）'
+    if (id==='FRT-06') ops[1].text += '（成功仍增加 1 次航向错误）'
+  }
   if (s.progression && id === 'CAR-07' && has(s, 'navTransferTried'))
     c.body += '\n这班的担保没有办成，窗口仍可办理原有的转运方案。'
   c.options = ops
@@ -329,6 +338,7 @@ export function depart(s: State) {
   if (!core.awaitingDeparture(s) || !s.fuel || s.end) throw Error('不可离港')
   const arrived = commit(s, legAction(s), '-')
   if (s.plan) receiveJoint(arrived)
+  receivePumpNews(arrived)
   return advanceBook(s,arrived,'-')
 }
 export function actionFor(s: State, key: string) {

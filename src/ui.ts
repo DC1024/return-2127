@@ -377,7 +377,7 @@ function stationPreview(g:State,t:ReturnType<typeof tasks>[number]) {
     // Station steps are pure and deterministic. Never post the preview to the account.
     if (g.storyGrowth && !g.simulation && !has(g,'settled') && /^[a-f0-9]{32}$/.test(id)
         && currentSlot() && !(id in account().paid) && has(step(g,t.key),'settled'))
-      tags.push('<em class="gain">成长点 +1</em>')
+      tags.push('<em class="gain">技能点 +1</em>')
     tags.push('<span>'+stationEffects[t.key]+'</span>')
   }
   return '<small class="changes station-preview">'+tags.join('')+'</small>'
@@ -909,10 +909,15 @@ const icons = [
 ]
 function training() {
   const a=account(), learnedMask=data.owned|a.trained
+  const voyage=active(data)
   const next=[
-    has(s,'cargoExam')?'保留签回的工票、重量底联或冷库回执，转运港按原单对账。':'搭货船，在环带中转站或白栈港接周领班的交接考核。',
-    has(s,'repairExam')?'到外环矿站换阀试机。':'搭维修船，在白栈港答应夏岚协助检修。',
-    has(s,'measured')?'在冰环按实测潮窗亲自领航。':has(s,'zeroed')?'在冰环实测潮窗，亲自领航。':'搭维修船，在白栈港校准导航零点，抵达冰环后实测并领航。',
+    voyage && has(s,'cargoExam') && (s.station>7 || done(s,'CAR-07'))?'本趟未按原单完成考核，下趟接单后再到转运港对账。':
+    voyage && has(s,'cargoExam')?'保留签回的工票、重量底联或冷库回执，转运港按原单对账。':'搭货船，在环带中转站或白栈港接周领班的交接考核。',
+    voyage && has(s,'repairExam')?
+      has(s,'station:i') || s.station>5?'本趟试机机会已过，下趟再向夏岚接下检修。':
+      s.station>3?'到赤苔中继坞换阀试机。':'在外环矿站或赤苔中继坞换阀试机。':'搭维修船，在白栈港答应夏岚协助检修。',
+    voyage && (has(s,'station:n') || (has(s,'zeroed') && s.station>4))?'本趟考核机会已过，下趟校准零点后再到冰环实测并亲自领航。':
+    voyage && has(s,'measured')?'在冰环按实测潮窗亲自领航。':voyage && has(s,'zeroed')?'在冰环实测潮窗，亲自领航。':'搭维修船，在白栈港校准导航零点，抵达冰环后实测并领航。',
   ]
   const rows=skills.map((name,i)=>{
     const known=learned(learnedMask,i)

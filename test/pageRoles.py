@@ -76,7 +76,7 @@ def roles(browser, width, height):
                 if page.is_visible('#wake'):
                     hit('#wake')
                 hit('#depart' if key=='-' else '#choices [data-key='+key+']')
-        expect(loc('#nav-notice')).to_contain_text('成长点 +1')
+        expect(loc('#nav-notice')).to_contain_text('技能点 +1')
         hit('#settings')
         expect(loc('#transfer')).to_be_disabled()
         expect(loc('.voyage-return #toMenu')).to_be_visible()

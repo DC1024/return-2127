@@ -1,3 +1,4 @@
+import { echoStatus } from './evidence.ts'
 import { gearIcon } from './gearIcon.ts'
 import { resultHTML } from './result.ts'
 import { account, points, tuition } from './account.ts'
@@ -28,16 +29,16 @@ export function catalog(s:State,kit?:Loadout) {
     if (id==='E') {
       const clue = has(s,'navEchoUsed')
         ? s.end ? '交出记录后，还要平安抵达地球。' : '记录已经交出。把这趟航程平安带回地球。'
-        : has(s,'navEcho') ? '带上货运凭据，到最后的转运港交出回波。'
+        : has(s,'navEcho') ? echoStatus(s)
         : '换船前留好货运凭据。冷掉的求救灯塔，或许还能留下一份证据。'
       return '<section class="gear-entry">'+gearIcon(id,false)+'<div><small>未发现</small><b>未识别航行物</b><p>'+clue+'</p></div></section>'
     }
     const radio = id==='F'
-    const ready = s.plan && !s.end && (radio ? has(s,'rimSignalVerified') && s.station<=5 && reachable(s,'rim')
-      : has(s,'cargoRelease') && s.station===7 && reachable(s,'frt'))
+    const ready = s.plan && !s.end && (radio ? has(s,'rimSignalVerified') && s.station<=5 && !has(s,'station:p') && reachable(s,'rim')
+      : has(s,'cargoRelease') && s.station===7 && !has(s,'station:s') && reachable(s,'frt'))
     const clue=radio ? ready ? '到赤苔中继坞找夏岚交接。' : hints&1 ?
       '下次搭维修船，冰环识破假引导后到赤苔中继坞找夏岚。' :
-      '夏岚说，有些求救声听起来太干净了。先帮她校准接收机。' :
+      '夏岚说，有些求救声听起来太干净了。先一起校准接收机。' :
       ready ? '在转运港找周领班完成交接。' : hints&2 ?
       '下次搭货船，凭工票拆账后在转运港找周领班交接。' :
       '周领班只认能签回来的工票。试着把一次转运单据完整交回来。'
