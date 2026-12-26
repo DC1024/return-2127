@@ -18,7 +18,7 @@ const play = (s, moves) => {
 const balances = s => [s.fuel, s.stamina, s.credits, s.traces, s.errors, s.threat]
 const flag = (s, f) => assert(has(s, f), f + ' missing at ' + s.id)
 const old = '0.3.15'
-const current = '0.3.16'
+const current = '0.3.17'
 assert.equal(version, current)
 for (const id of ['', 'F', 'W', 'E']) {
   const raw = packPlan(kit(id), initialPlan())

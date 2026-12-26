@@ -15,7 +15,7 @@ for (const [seed, path, rng, won] of [
   [7, 'A-ABB-BAC-CAA-BBB-B-R', 1135788953, true],
   [42, 'A-ABB-BAC-CAB-RBC-B-A', 3599190471, false],
 ]) {
-  for (const version of ['0.3.15', '0.3.16']) {
+  for (const version of ['0.3.15', '0.3.16', '0.3.17']) {
     const raw = version + '/' + seed + '/0/4/1/0000024--/' + path
     slots.clear()
     slots.set('return2127.' + version, JSON.stringify({ version, code: raw, owned: 4, started: true }))

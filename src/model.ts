@@ -74,6 +74,7 @@ export type Card = {
   options: Action[]
 }
 export type State = {
+  explicitContracts?: true // 0.3.17 onward. Frozen per voyage, including restored saves.
   echoRecorder?: true // Rules 0.3.16 onward
   nextPreview?: true // Rules 0.3.15 onward
   miheLateEntry?: true // Rules 0.3.14 onward

@@ -13,9 +13,11 @@ export function conversations(s:State) {
   }
   const freight=s.route==='frt' && reachable(s,'frt')
   const rim=s.route==='rim' && reachable(s,'rim')
-  const accepted=h('manifest') || h('fault')
+  // The gate copy (EXL-02) is not an agreement with the foreman.
+  const freightJob = h(s.explicitContracts ? 'cargoExam' : 'manifest')
+  const accepted=freightJob || h('fault')
   if (!accepted && freight && n<=2 && (n===2 || s.seed%2===1))
-    add('a','周领班问「替我核一笔交接？」答应核对原单。','周领班把交接簿递给我。「留好工票或底联。没带单子也能在矿站逐箱核对，换了船也算数。」',['manifest','cargoExam'])
+    add('a','周领班问「替我核一笔交接？」答应核对原单。','周领班把交接簿递给我。「留好工票或底联。没带单子也能在矿站逐箱核对，换了船也算数。」',s.explicitContracts ? ['cargoExam'] : ['manifest','cargoExam'])
   if (n===2 && rim) {
     add('c','夏岚招手「循环泵漏了，搭把手？」接下检修。','我找出裂开的止回阀。夏岚把备件交给我，约好在外环矿站试机。',['repairExam','fault'])
     add('f','和夏岚用白栈港基准灯校准导航零点。','我记下校准值。到了冰环，可以拿它实测潮窗。',['zeroed'])
@@ -25,7 +27,7 @@ export function conversations(s:State) {
   if (!accepted && (n===3 || n===5))
     add('u','修理坞在征人救急。接过故障泵，检查阀座。','阀座开裂了。师傅找来备件，招手让我现在就换上试机。',['fault'])
   if (n===3 || n===5) {
-    if (h('manifest') && !h('signed'))
+    if (freightJob && !h('signed'))
       add('h',cargoEvidence(s)?'向货站出示原单，核清货号并签收。':'跟货站逐箱复核封签，补齐交接记录后签收。',
         '最后一箱的封签也对上了。收货人签下名字，我把盖章的交接联送回货站。',['delivered'])
     if (h('fault')) {

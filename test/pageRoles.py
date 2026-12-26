@@ -5,7 +5,7 @@ from playwright.sync_api import expect, sync_playwright
 
 root = Path(__file__).resolve().parents[1]
 target = os.getenv('READING_URL') or Path(os.getenv('HTML', root/'docs/index.html')).resolve().as_uri()
-slot = 'return2127.0.3.16'
+slot = 'return2127.0.3.17'
 errors = []
 
 
@@ -16,7 +16,7 @@ def open_page(context):
     p.on('pageerror', lambda err: errors.append(str(err)))
     response = p.goto(target)
     if target.startswith('https:'):
-        assert response.ok and p.url == target and '0.3.16' in p.title()
+        assert response.ok and p.url == target and '0.3.17' in p.title()
     return p
 
 

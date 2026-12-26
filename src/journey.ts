@@ -14,7 +14,8 @@ import { attributes, navigationActions, packLoadout, unpackLoadout } from './pro
 import type { Loadout, TrialKey } from './progression.ts'
 export { awaitingDeparture, boarded, firstLeg } from './rules.ts'
 
-export const version = '0.3.16'
+export const version = '0.3.17'
+export const echoRelease = '0.3.16'
 export const contactRelease = '0.3.15'
 export const miheLateRelease = '0.3.14'
 export const miheTrialRelease = '0.3.13'
@@ -31,7 +32,7 @@ export const rimVersion = '0.3.3'
 export const cargoVersion = '0.3.2'
 export const miheVersion = '0.3.1'
 export const previous = '0.3.0'
-export const rulesVersion = (s: State) => s.storyGrowth ? (s.originalStory ? firstStoryVersion : s.mobilePreview ? mobileVersion : s.feedbackPreview ? feedbackVersion : s.icePreview ? iceVersion : s.echoRecorder ? version : s.nextPreview ? contactRelease : s.miheLateEntry ? miheLateRelease : s.miheExpansion ? miheTrialRelease : s.stationChoices ? stationRelease : stationPreview) : s.plan ? manualVersion : s.progression ? (s.fixedNavigationDC ? fixedDCVersion : difficultyVersion) : s.rimArc ? rimVersion : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
+export const rulesVersion = (s: State) => s.storyGrowth ? (s.originalStory ? firstStoryVersion : s.mobilePreview ? mobileVersion : s.feedbackPreview ? feedbackVersion : s.icePreview ? iceVersion : s.explicitContracts ? version : s.echoRecorder ? echoRelease : s.nextPreview ? contactRelease : s.miheLateEntry ? miheLateRelease : s.miheExpansion ? miheTrialRelease : s.stationChoices ? stationRelease : stationPreview) : s.plan ? manualVersion : s.progression ? (s.fixedNavigationDC ? fixedDCVersion : difficultyVersion) : s.rimArc ? rimVersion : s.cargoArc ? cargoVersion : s.miheArc ? miheVersion : previous
 export function ending(s: State) {
   const body = core.ending(s)
   if (!s.miheArc || s.end !== 'earth') return body
@@ -40,9 +41,9 @@ export function ending(s: State) {
 }
 export const capacity = 6
 export const energy = (s: State) => s.stamina ?? capacity
-export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1, loadout: Loadout = emptyKit(), plan: Plan = initialPlan(), storyGrowth = true, echoRecorder = storyGrowth): State {
+export function fresh(seed: number, start = 0, mask = 0, difficulty: Difficulty = 1, loadout: Loadout = emptyKit(), plan: Plan = initialPlan(), storyGrowth = true, echoRecorder = storyGrowth, explicitContracts = echoRecorder): State {
   const validated = parsePlan(packPlan(loadout,plan), storyGrowth && echoRecorder)
-  return { ...core.fresh(seed, start, mask, difficulty), ...(storyGrowth ? {storyGrowth:true,stationChoices:true as const,miheExpansion:true as const,miheLateEntry:true as const,nextPreview:true as const,...(echoRecorder ? {echoRecorder:true as const} : {})} : {}), miheArc: true, cargoArc: true, rimArc: true, progression: validated.kit, plan: validated.plan, stamina: capacity }
+  return { ...core.fresh(seed, start, mask, difficulty), ...(storyGrowth ? {storyGrowth:true,stationChoices:true as const,miheExpansion:true as const,miheLateEntry:true as const,nextPreview:true as const,...(echoRecorder && explicitContracts ? {explicitContracts:true as const} : {}),...(echoRecorder ? {echoRecorder:true as const} : {})} : {}), miheArc: true, cargoArc: true, rimArc: true, progression: validated.kit, plan: validated.plan, stamina: capacity }
 }
 export function legAction(s: State, forecast = false): Action {
   const n = s.station + 1
@@ -387,9 +388,10 @@ export function code(s: State) {
 }
 export function replay(raw: string): State {
   const text = raw.trim()
-  if (![version, contactRelease, miheLateRelease, miheTrialRelease, stationRelease, stationPreview, iceVersion, feedbackVersion, mobileVersion, firstStoryVersion, manualVersion, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
+  if (![version, echoRelease, contactRelease, miheLateRelease, miheTrialRelease, stationRelease, stationPreview, iceVersion, feedbackVersion, mobileVersion, firstStoryVersion, manualVersion, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous].includes(text.split('/', 1)[0])) return upgrade(core.replay(text))
   const fields = text.split('/')
-  const echoRules = fields[0] === version
+  const contracts = fields[0] === version
+  const echoRules = contracts || fields[0] === echoRelease
   const contactRules = echoRules || fields[0] === contactRelease
   const miheRules = contactRules || fields[0] === miheLateRelease || fields[0] === miheTrialRelease
   const story = miheRules || fields[0] === stationRelease || fields[0] === stationPreview || fields[0] === iceVersion || fields[0] === feedbackVersion || fields[0] === mobileVersion || fields[0] === firstStoryVersion
@@ -405,7 +407,7 @@ export function replay(raw: string): State {
     const seed = core.replay(['0.2.2',fields[1],fields[2],'0',fields[4],''].join('/'))
     const { kit, plan } = parsePlan(fields[5],echoRules)
     if (story && (plan.job!=='-' || plan.offers!=='024')) throw Error('剧情航程无需预选委托')
-    let state = fresh(seed.seed,seed.start,+fields[3],seed.difficulty,kit,plan,story,echoRules)
+    let state = fresh(seed.seed,seed.start,+fields[3],seed.difficulty,kit,plan,story,echoRules,contracts)
     if (!contactRules) delete state.nextPreview
     if (!contactRules && fields[0]!==miheLateRelease) delete state.miheLateEntry
     if (!miheRules) delete state.miheExpansion

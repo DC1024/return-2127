@@ -145,7 +145,9 @@ export function advanceBook(old:State,s:State,key:string) {
   if (gained('crossed') && has(old,'zeroed') && has(old,'measured')) mark('trained2')
 
   if (s.storyGrowth) {
-    const cargo = gained('delivered') || (has(old,'manifest') && gained('signed'))
+    const cargo = s.explicitContracts
+      ? has(old,'cargoExam') && (gained('delivered') || gained('signed'))
+      : gained('delivered') || (has(old,'manifest') && gained('signed'))
     if (!has(s,'settled') && (cargo || gained('restoredPump'))) {
       mark(cargo ? 'creditCargo' : 'creditRepair')
       mark('settled')
