@@ -24,6 +24,13 @@ for(const k of ['i','j',':iD',':iC']){
   assert(!has(depart({...s,fuel:1}),'pumpReply'))
   assert(!has(depart({...s,flags:s.flags.filter(f=>f!=='repairExam')}),'pumpReply'))
 }
+for(const key of ['i',':iC']){
+  const result=replay(version+prefix.replace('/7/','/0/')+key+'CB-mnBBB-BABB-RB-CC-BAAA')
+  assert.equal(result.end,'earth')
+  const points=reportTurningPoints(result)
+  assert.equal(points.length,2)
+  assert.match(points[0].consequence,key==='i'?/录音/:/照片/)
+}
 const home=replay(version+'/47/1/0/1/E000024--/A-CAC-CBC-ABB-YBC-BA-BA-V-BAAA')
 const turns=reportTurningPoints(home)
 assert.equal(turns.length,2)
