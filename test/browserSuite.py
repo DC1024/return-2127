@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 scripts = [
+    "storageHealth.py",
     "echoRecorder.py",
     "smoke.py",
     "miheExpansion.py",

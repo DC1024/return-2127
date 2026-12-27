@@ -62,7 +62,7 @@ import {
 import { book } from './text.ts'
 import { rate } from './chance.ts'
 import { harbor } from './terminal.ts'
-import { active, read, save, balance, currentSlot, migrate, canImport, importOnce, navigationCatalog, unlockNavigation } from './save.ts'
+import { active, read, trySave, slotIssue, temporarySession, type SaveIssue, balance, currentSlot, migrate, canImport, importOnce, navigationCatalog, unlockNavigation } from './save.ts'
 import { panorama, portrait } from './art.ts'
 import { chime, unlock, finish, cancelCue } from './audio.ts'
 
@@ -76,8 +76,21 @@ let returnPoint: { frame: number; dream: number; notice: string } | undefined
 const sky = starlight()
 let s = data.game,
   frame = 0,
-  timer = 0,
-  stored = true
+  timer = 0
+let saveIssue: SaveIssue = slotIssue()
+const saveMessage = {
+  '': '',
+  damaged: '存档损坏或格式不受支持。已保护原数据，请保留浏览器数据，恢复有效存档后刷新。',
+  conflict: '其他标签页已更新存档。本页未覆盖新进度，请刷新后核对。',
+  read: '无法读取本地存储。请检查浏览器权限，恢复后刷新。刷新会丢失未保存的进度。',
+  write: '无法写入本地存储。请检查可用空间和权限，保持本页打开，下一步会重试。',
+}
+function showSaveIssue() {
+  const warning = $('save-warning')
+  warning.hidden = !!s.simulation || !saveIssue
+  warning.textContent = saveMessage[saveIssue]
+  if (onHome && saveIssue) $('hint').textContent = saveMessage[saveIssue]
+}
 let unlockNotice = ''
 let nextKit:Loadout = { ...emptyKit(),points:account().levels }
 let nextPlan = initialPlan()
@@ -95,7 +108,8 @@ const set = (id: string, html: string) => {
 }
 function persist() {
   data.game = s
-  if (!s.simulation) stored = save(data)
+  if (!s.simulation) saveIssue = trySave(data)
+  showSaveIssue()
 }
 function sound() {
   if (!$('sound')) return
@@ -239,6 +253,8 @@ function menu() {
     : '<small>暂无进行中的航程</small>')
   $('hint').textContent =
     (nextKit.equipped ? gear[nextKit.equipped][0] : '未携带装备') + ' · 技能点 ' + points(account())
+  saveIssue = slotIssue() || (saveIssue === 'write' ? 'write' : '')
+  showSaveIssue()
   $('difficulty').textContent = '难度：' + difficultyNames[nextDifficulty]
 }
 function enter() {
@@ -334,7 +350,7 @@ function hud() {
     ' 站 · ' +
     num(s.history.filter(h => !h.side).length) +
     ' 回合 · ' +
-    (s.simulation ? '模拟航程' : stored ? '已自动保存' : '仅本页保存')
+    (s.simulation ? '模拟航程' : !saveIssue ? '已自动保存' : '仅本页保存')
 }
 const intro = [
   {
@@ -1086,8 +1102,14 @@ function start(seed: number) {
   cancelCue()
   const simulation = snapshot(preferences)
   const a=account()
-  if ((!simulation && !currentSlot()) || !affordable(a,nextKit.points,nextPlan.review)) {
-    modal('航程已更新','<p>其他标签页已更新存档或技能点，请刷新后重新配装。</p>')
+  const issue = simulation ? '' : slotIssue()
+  if (issue && !temporarySession()) {
+    modal(issue === 'damaged' ? '存档已保护' : issue === 'conflict' ? '航程已更新' : '存储不可用',
+      '<p>' + saveMessage[issue] + '</p>')
+    return
+  }
+  if (!affordable(a,nextKit.points,nextPlan.review)) {
+    modal('配装需要调整','<p>可用技能点或等级已变化，请重新核对配装。</p>')
     return
   }
   const chosen = copyKit(nextKit)
@@ -1111,7 +1133,7 @@ function start(seed: number) {
   else {
     data.owned=mask
     data.runId=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
-    if (!embark(s,data.runId,mask)) unlockNotice='成长仅保留在本页'
+    if (temporarySession() || !embark(s,data.runId,mask)) unlockNotice='成长仅保留在本页'
     nextPlan=initialPlan()
     nextKit={...emptyKit(),points:account().levels}
   }
@@ -1159,6 +1181,7 @@ document.addEventListener('click', (e) => {
   if (button.id === 'sound') {
     data.mute = !data.mute
     persist()
+    if (!onHome) hud()
     sound()
   }
   chime(button.id === 'advance' ? 'tape' : 'tap', data.mute)
@@ -1320,12 +1343,14 @@ document.addEventListener('click', (e) => {
         // Keep both the active save and the confirmation intact if another tab won the write.
         const candidate = { ...data }
         importOnce(candidate, transferCode)
-        if (!save(candidate)) {
-          set('import-error', '迁移未完成。存档已更新或无法写入，请刷新后核对存档。')
+        const issue = trySave(candidate)
+        if (issue) {
+          set('import-error', '迁移未完成。' + (issue === 'write'
+            ? '无法写入本地存储，请检查可用空间和权限后重新确认。' : saveMessage[issue]))
           break
         }
         Object.assign(data, candidate)
-        stored = true
+        saveIssue = ''
         transferCode = ''
         s = data.game
         if (onHome) menu()

@@ -161,6 +161,7 @@ def rejected(browser, reason):
     before = raw()
     click('#import')
     expect(page.locator('#import-error')).to_contain_text('迁移未完成')
+    expect(page.locator('#import-error')).to_contain_text('其他标签页' if reason=='conflict' else '无法写入')
     expect(page.locator('#panel')).not_to_contain_text('成长已迁入')
     click('#back')
     click('#lessons')
