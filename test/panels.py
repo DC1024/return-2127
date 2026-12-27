@@ -32,16 +32,19 @@ with sync_playwright() as pw:
         hit=p.tap if width<700 else p.click
         hit('#lessons')
         fits(p)
-        assert p.locator('.lesson').count()==3 and p.locator('.gear-icon').count()==2
-        assert p.locator('.gear-icon').evaluate_all('els=>els[0].outerHTML!==els[1].outerHTML')
+        assert p.locator('.lesson').count()==3 and p.locator('.gear-icon').count()==0
+        assert not p.locator('#panel #awards,#panel #transfer').count()
         assert p.locator('.lesson').evaluate_all('els=>els.every(n=>n.querySelector("p").getBoundingClientRect().bottom<=n.querySelector(".requirement").getBoundingClientRect().top)')
         assert '辨频仪' not in p.inner_text('#panel') and '调度牌' not in p.inner_text('#panel')
+        hit('#back')
+        hit('#preferences')
         hit('#awards')
         fits(p)
         assert p.locator('.badge-entry.locked').count()==7
-        assert p.locator('.locked svg').first.evaluate('e=>getComputedStyle(e).filter')=='grayscale(1)'
+        assert p.locator('.locked svg').evaluate_all("els=>els.length===7 && els.every(e=>getComputedStyle(e).opacity==='0.45' && e.querySelector('rect').getAttribute('fill')==='#292929')")
         hit('#close')
         hit('#loadout')
+        assert p.locator('.gear-icon').evaluate_all('els=>els.length===3 && els[0].outerHTML!==els[1].outerHTML')
         fits(p)
         p.close()
         p=open_game(width,6580,'B-ACAA-dB')
@@ -61,7 +64,7 @@ with sync_playwright() as pw:
         for key in ['','i','j']:
             p=open_game(320 if seed==4 else 393,seed,path)
             def saved():
-                return p.evaluate("JSON.parse(localStorage['return2127.0.3.15']||localStorage['return2127.0.3.11'])")
+                return p.evaluate("JSON.parse(localStorage['return2127.0.3.17']||localStorage['return2127.0.3.16']||localStorage['return2127.0.3.15']||localStorage['return2127.0.3.11'])")
             def paid():
                 return p.evaluate("Object.keys(JSON.parse(localStorage['return2127.account.v1']||'{}').paid||{}).length")
             def resources():
@@ -146,7 +149,7 @@ with sync_playwright() as pw:
     p.wait_for_selector('#award-notice svg')
     assert p.locator('#award-notice svg').evaluate('e=>getComputedStyle(e).filter')=='none'
     p.reload()
-    p.click('#lessons')
+    p.click('#preferences')
     p.click('#awards')
     assert p.locator('.badge-entry:not(.locked)',has_text='底联还在').count()==1
     assert p.locator('.badge-entry:not(.locked) svg').evaluate('e=>getComputedStyle(e).filter')=='none'

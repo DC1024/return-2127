@@ -140,7 +140,7 @@ with sync_playwright() as pw:
             p.wait_for_function('()=>loops.length>0',timeout=15000)
             def layout():
                 assert not p.locator('footer').count()
-                assert p.locator('header nav button').count()==2
+                assert p.locator('header nav button').count()==1 and p.is_visible('#settings')
                 assert p.locator('header #money + #skills').count()==1
                 money=p.locator('#money').bounding_box()
                 skills=p.locator('#skills').bounding_box()
@@ -172,11 +172,13 @@ with sync_playwright() as pw:
             layout()
             status(0,0)
             assert not p.is_visible('#panel') and not p.is_visible('#theme')
-            open_panel('#skills')
-            assert '专长' in p.inner_text('#panel-title')
+            assert p.locator('#skills').evaluate('e=>e.tagName==="SPAN" && e.tabIndex<0')
+            assert '专长' in p.inner_text('#skills')
+            open_panel('#settings')
+            assert p.is_disabled('#transfer') and not p.locator('#manage').count()
             guard()
             escape()
-            if not mobile: assert p.evaluate("document.activeElement.id=='skills'")
+            if not mobile: assert p.evaluate("document.activeElement.id=='settings'")
             if mobile: hit('[data-key=B]')
             else: p.keyboard.press('b')
             assert p.inner_text('#fuel b')=='4' and p.inner_text('h1')=='已登船，尚未离港'
@@ -193,7 +195,16 @@ with sync_playwright() as pw:
             open_panel('#settings')
             guard()
             if not mobile:
-                for target in ['log','toMenu','awards','manage','loadout-next','theme']:
+                for name, initial, next_value in [('text-size', 'small', 'medium'), ('dice-mode', 'auto', 'full'),
+                                                  ('star-mode', 'auto', 'on')]:
+                    p.keyboard.press('Tab')
+                    assert p.evaluate("document.activeElement.name")==name,name
+                    assert p.is_checked(f'[name={name}][value={initial}]')
+                    p.keyboard.press('ArrowRight')
+                    assert p.is_checked(f'[name={name}][value={next_value}]')
+                    p.keyboard.press('ArrowLeft')
+                    assert p.is_checked(f'[name={name}][value={initial}]')
+                for target in ['log','awards','loadout-next','toMenu','theme']:
                     p.keyboard.press('Tab')
                     assert p.evaluate("document.activeElement.id")==target,target
                 p.keyboard.press('Space')

@@ -1,10 +1,11 @@
 """Verify the two complete same-seed routes in the candidate's offline HTML."""
-import os
+import json, os
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 root = Path(__file__).resolve().parents[1]
 url = Path(os.environ.get('HTML', root/'docs/index.html')).resolve().as_uri()
+slot = 'return2127.' + json.loads((root/'package.json').read_text())['version']
 prefix = '0.3.15/5/3/7/0/0000024--/B-CABA-CAB-CAA-BABC-'
 with sync_playwright() as pw:
     for engine in os.environ.get('ENGINES','chromium webkit').split():
@@ -58,7 +59,8 @@ with sync_playwright() as pw:
                 completed = prefix+bridge+'DC-RA-CA'+finish+'-AAA'
                 expect(page.locator('#code')).to_have_value(completed)
                 page.click('#close')
-                saved = page.evaluate("localStorage.getItem('return2127.0.3.15')")
+                saved = page.evaluate("key=>localStorage.getItem(key)",slot)
+                assert json.loads(saved)['code'] == completed
                 for code in (completed, '0.3.12/2/0/0/1/0000024--/A-CAB-CCB-ABB-BCB-CA-BA-CC-AB'):
                     page.click('#settings')
                     page.locator('#replay').fill(code)
@@ -66,7 +68,7 @@ with sync_playwright() as pw:
                     expect(page.get_by_role('heading',name='航程复盘')).to_be_visible()
                     expect(page.locator('#code')).to_have_value(code)
                     page.click('#close')
-                    assert page.evaluate("localStorage.getItem('return2127.0.3.15')") == saved
+                    assert page.evaluate("key=>localStorage.getItem(key)",slot) == saved
                 assert not errors, errors
                 page.close()
         browser.close()

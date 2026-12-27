@@ -55,6 +55,14 @@ jobs:
           name: return-2127-web
           path: docs/index.html
           if-no-files-found: error
+      - name: Keep the tested single-file game for PR playtesting
+        uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          name: return-2127-preview-${{ github.event.pull_request.number }}
+          path: 2127-v*.html
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish_pages)
         with:

@@ -1,7 +1,7 @@
 import { restoreView, type StationView } from './stationScenes.ts'
 import type { NavSkill } from './progression.ts'
 import { replay as decodeOld } from './legacy/rules.ts'
-import { code, fresh, replay, version, miheLateRelease, miheTrialRelease, stationRelease, stationPreview, iceVersion, feedbackVersion, mobileVersion, firstStoryVersion, manualVersion, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous as diceVersion, rulesVersion } from './journey.ts'
+import { code, fresh, replay, version, echoRelease, contactRelease, miheLateRelease, miheTrialRelease, stationRelease, stationPreview, iceVersion, feedbackVersion, mobileVersion, firstStoryVersion, manualVersion, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, previous as diceVersion, rulesVersion } from './journey.ts'
 import { version as classic, priorVersion, getSkills, price } from './model.ts'
 import type { State } from './model.ts'
 
@@ -68,7 +68,7 @@ export function importOnce(s: Save, text: string) {
 }
 
 function restore(raw: Record<string, unknown>): Save {
-  if ((raw.version !== version && raw.version !== miheLateRelease && raw.version !== miheTrialRelease && raw.version !== stationRelease && raw.version !== stationPreview && raw.version !== iceVersion && raw.version !== feedbackVersion && raw.version !== mobileVersion && raw.version !== firstStoryVersion && raw.version !== manualVersion && raw.version !== difficultyVersion && raw.version !== fixedDCVersion && raw.version !== rimVersion && raw.version !== cargoVersion && raw.version !== miheVersion && raw.version !== diceVersion && raw.version !== classic && raw.version !== priorVersion) ||
+  if ((raw.version !== version && raw.version !== echoRelease && raw.version !== contactRelease && raw.version !== miheLateRelease && raw.version !== miheTrialRelease && raw.version !== stationRelease && raw.version !== stationPreview && raw.version !== iceVersion && raw.version !== feedbackVersion && raw.version !== mobileVersion && raw.version !== firstStoryVersion && raw.version !== manualVersion && raw.version !== difficultyVersion && raw.version !== fixedDCVersion && raw.version !== rimVersion && raw.version !== cargoVersion && raw.version !== miheVersion && raw.version !== diceVersion && raw.version !== classic && raw.version !== priorVersion) ||
       typeof raw.code !== 'string' || !raw.code.startsWith(raw.version + '/')) throw Error()
   const game = replay(raw.code)
   const owned = raw.owned
@@ -100,17 +100,36 @@ function restore(raw: Record<string, unknown>): Save {
     last: typeof raw.last === 'string' ? raw.last : '',
   }
 }
-export function currentSlot() {
-  try { return !protect && localStorage.getItem(name) === lastWritten } catch { return true }
+export type SaveIssue = '' | 'conflict' | 'damaged' | 'read' | 'write'
+let lastWritten: string | null = null
+let protectedBy: 'damaged' | 'read' | '' = ''
+
+// A failed initial read must never become permission to write an empty slot.
+// Only a fresh read (normally a reload) can release this protection.
+export function slotIssue(): SaveIssue {
+  if (protectedBy) return protectedBy
+  let value: string | null
+  try { value = localStorage.getItem(name) } catch { return 'read' }
+  if (value === lastWritten) return ''
+  if (value !== null) {
+    try { restore(JSON.parse(value)) } catch { return 'damaged' }
+  }
+  return 'conflict'
 }
-let lastWritten: string | null = null,
-  protect = false
+export const currentSlot = () => !slotIssue()
+export const temporarySession = () => protectedBy === 'read'
+function loadSlot(key:string) {
+  try { return localStorage.getItem(key) }
+  catch (error) { protectedBy = 'read'; throw error }
+}
 export function read(): Save {
+  protectedBy = ''
+  lastWritten = null
   try {
-    lastWritten = localStorage.getItem(name)
+    lastWritten = loadSlot(name)
     if (lastWritten !== null) return restore(JSON.parse(lastWritten))
-    for (const v of [miheLateRelease, miheTrialRelease, stationRelease, stationPreview, iceVersion, feedbackVersion, mobileVersion, firstStoryVersion, manualVersion, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, diceVersion, classic, priorVersion]) {
-      const value = localStorage.getItem('return2127.' + v)
+    for (const v of [echoRelease, contactRelease, miheLateRelease, miheTrialRelease, stationRelease, stationPreview, iceVersion, feedbackVersion, mobileVersion, firstStoryVersion, manualVersion, difficultyVersion, fixedDCVersion, rimVersion, cargoVersion, miheVersion, diceVersion, classic, priorVersion]) {
+      const value = loadSlot('return2127.' + v)
       if (value === null) continue
       const restored = restore(JSON.parse(value))
       const g = restored.game
@@ -118,8 +137,8 @@ export function read(): Save {
       return restored
     }
     for (const key of ['return2127.0.1.4', 'return2127.0.1.3', 'return2126.0.1.2', previous]) {
-      const value = localStorage.getItem(key)
-      if (!value) continue
+      const value = loadSlot(key)
+      if (value === null) continue
       const old = JSON.parse(value)
       if (!key.endsWith(old.version) || !old.code.startsWith(old.version + '/')) throw Error()
       const grant = migrate(old.code, old.owned)
@@ -127,13 +146,18 @@ export function read(): Save {
       if (grant.migrated) return { ...grant, day: !!old.day, mute: !!old.mute }
     }
   } catch {
-    protect = lastWritten !== null
+    if (!protectedBy) protectedBy = 'damaged'
   }
   return empty()
 }
 export function save(s: Save) {
+  return !s.game.simulation && !trySave(s)
+}
+export function trySave(s: Save): SaveIssue {
+  if (s.game.simulation) return 'write'
+  const issue = slotIssue()
+  if (issue) return issue
   try {
-    if (s.game.simulation || protect || localStorage.getItem(name) !== lastWritten) return false
     const text = JSON.stringify({
       stationView: s.stationView,
       runId: s.runId,
@@ -151,9 +175,9 @@ export function save(s: Save) {
     })
     localStorage.setItem(name, text)
     lastWritten = text
-    return true
+    return ''
   } catch {
-    return false
+    return 'write'
   }
 }
 
@@ -164,7 +188,11 @@ const sessionCatalog = new Set<NavSkill>()
 export function navigationCatalog(): Set<NavSkill> {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(catalogKey) ?? '[]')
-    if (Array.isArray(value)) for (const item of value) if (item === 'F' || item === 'W') sessionCatalog.add(item)
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item === 'F' || item === 'W' || item === 'E') sessionCatalog.add(item)
+      }
+    }
   } catch { /* Storage optional, and local unlocks remain usable in this tab. */ }
   return new Set(sessionCatalog)
 }

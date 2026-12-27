@@ -20,7 +20,7 @@ export function failureHint(s:State) {
   const paid = losses.get(s.history.at(-1)!)
   const prefix = paid ? '本次' + (paid === '未扣资源' ? paid : '代价为' + paid) + '。' : ''
   if (s.end) return prefix + (s.id === 'FAIL-01' ? '应急接管后仍无燃料' :
-    s.id === 'FAIL-02' ? '拦截风险达到封锁线' : s.errors >= 3 ? '累计损伤达到上限' : '遭遇致命事故') + '，航程结束。'
+    s.id === 'FAIL-02' ? '拦截风险达到封锁线' : s.errors >= 3 ? '航向错误累计达到上限' : '遭遇致命事故') + '，航程结束。'
   if (awaitingDeparture(s)) return prefix + '仍可启程，见下方油量。'
   const exits = [...'ABCDRXYZV'].flatMap(key => {
     const a = actionFor(s,key)

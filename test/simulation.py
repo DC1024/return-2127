@@ -102,6 +102,8 @@ with sync_playwright() as pw:
     p.click('#home')
     seeded()
     play('A-BB-ACB-BAA-RCC-C-BB-AC-BA')
+    assert p.get_attribute('#content','data-event') == 'MAIN-03'
+    play('A')
     assert '模拟航程' in p.inner_text('.epilogue')
     assert not p.locator('.report,#review,#code').count()
     p.click('#new')
@@ -120,7 +122,12 @@ with sync_playwright() as pw:
     assert saved() == ordinary and not errors, errors
     print('PASS simulation checks, isolated loss, unlock suppression, restored archive, master and individual switches')
     p.click('#lessons')
-    assert p.locator('.gear-icon path').count()==2
+    assert not p.locator('.gear-icon').count()
+    p.click('#back')
+    p.click('#loadout')
+    assert p.locator('.gear-icon').count()==3
+    p.click('#back')
+    p.click('#preferences')
     p.click('#awards')
     assert p.locator('.badge-entry.locked').count()==7
     browser.close()

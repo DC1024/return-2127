@@ -16,7 +16,7 @@ const cases={
 const get=([seed,path,plan='0000024--'],mask=0,v=version)=>replay([v,seed,0,mask,1,plan,path].join('/'))
 const rows=(s,k)=>stationScenes(s).groups.find(g=>g.key===k)?.rows??[]
 const bits={h:1,i:2,n:4}
-const goals={a:'manifest',c:'repairExam',d:'fault',u:'fault',f:'zeroed',h:'delivered',i:'restoredPump',m:'measured',n:'crossed',o:'rimSignalVerified',p:'instrument',s:'dispatchBadge'}
+const goals={a:'cargoExam',c:'repairExam',d:'fault',u:'fault',f:'zeroed',h:'delivered',i:'restoredPump',m:'measured',n:'crossed',o:'rimSignalVerified',p:'instrument',s:'dispatchBadge'}
 let count=0
 for(const [k,args] of Object.entries(cases)){
   const plain=get(args), old=get(args,0,'0.3.11')

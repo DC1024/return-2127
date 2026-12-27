@@ -7,6 +7,8 @@ import {
   done,
   reachable,
   places,
+  silentRoute,
+  stationName,
   people,
   port,
   payable,
@@ -525,7 +527,9 @@ export function card(s: State, historical = false): Card {
       a('测绘点接二连三亮起，灰尘排成的线消散了。')
       a('中继台买下反光参数，传回结算单。', { money: job(2) })
       a('信标照亮暗礁，下一段能省些油。', { money: -1, flags: ['saving'] })
-      a('两站的灯光留在身后。原定的补给和交接都错过了。前方只剩星图边缘。', { skill: 2, flags: ['shortcut'] })
+      a('我经静默航路直达' + stationName(silentRoute.destination) + '，略过了' + stationName(silentRoute.skipped) + '。', {
+        skill: 2, flags: ['shortcut'],
+      })
       break
     case 'MAIN-02': {
       face = 'ai'

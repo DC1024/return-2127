@@ -80,7 +80,7 @@ with sync_playwright() as w:
     assert '出示' in p.inner_text('[data-task=h]')
     hit(p,'[data-task=h]')
     route(p)
-    assert '成长点 +1' in p.inner_text('#nav-notice')
+    assert '技能点 +1' in p.inner_text('#nav-notice')
     p.close()
     p=open_at(1,'C-AA-cfBBC-iB-RC','F002024--')
     work(p,'m')

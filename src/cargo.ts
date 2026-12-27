@@ -31,6 +31,14 @@ export function cargoStory(s: State, c: Card) {
       third.text = '付查验费，把无标箱交去冷库复检，留一联交接回执。'
       third.result = '冷库收了三只箱。周领班把查验费记作垫款，我把盖过闸口章的冷库回执折进工牌套。'
       mark(third, 'cargoReceipt')
+      // The badge identifies an on-site witness. It cannot stand in for
+      // a cold-store receipt or a completed freight assignment.
+      if (s.explicitContracts && aboard && s.progression?.equipped==='W')
+        c.options.push({
+          text:'出示盖章调度牌，用自己的工号申请现场开箱，留下值守。不收运费，也拿不到冷库回执。',
+          result:'我守到三只箱子逐一开封。查验员把工号记在值守簿上。「箱子可以走了。冷库没接货，不能给你开回执。」',
+          stamina:-1, flags:['witnessedBoxes'],
+        })
       break
     case 'CAR-07': {
       c.body = '最后的转运港有一班往外走的接驳艇。闸口却把床位费、工费和货损挂在同一张未结单上。号牌滚到我手上。账单关不了，这张联运订位就不能签。'

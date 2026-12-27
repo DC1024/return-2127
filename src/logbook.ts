@@ -19,11 +19,11 @@ export const initialPlan = (): Plan => ({ offers:'024', job:'-', review:'-' })
 export const emptyKit = (): Loadout => ({equipped:'',points:[0,0,0]})
 export const packPlan = (kit: Loadout,p: Plan) =>
   (kit.equipped || '0') + kit.points.join('') + p.offers + p.job + p.review
-export function parsePlan(raw: string) {
-  if (!/^[0FW][0-3]{3}[01][23][45][0-5-][0-2-]$/.test(raw)) throw Error('出航记录无效')
+export function parsePlan(raw: string, allowE = true) {
+  if ((!allowE && raw[0] === 'E') || !/^[0FWE][0-3]{3}[01][23][45][0-5-][0-2-]$/.test(raw)) throw Error('出航记录无效')
   const offers = raw.slice(4,7), job = raw[7], review = raw[8]
   if ((job !== '-' && !offers.includes(job)) || (review !== '-' && raw.slice(1,4) !== '333')) throw Error('委托或复训无效')
-  const kit: Loadout = {equipped:raw[0]==='F'?'F':raw[0]==='W'?'W':'',points:[+raw[1],+raw[2],+raw[3]]}
+  const kit: Loadout = {equipped:raw[0]==='F'?'F':raw[0]==='W'?'W':raw[0]==='E'?'E':'',points:[+raw[1],+raw[2],+raw[3]]}
   return { kit, plan: {offers,job,review} }
 }
 export const selected = (s:State) => s.storyGrowth ? (has(s,'creditCargo') ? '0' : has(s,'creditRepair') ? '2' : '-') : s.flags.find(f=>f.startsWith('swapJob'))?.slice(7) ?? s.plan?.job ?? '-'
@@ -86,7 +86,7 @@ export function tasks(s:State) {
     if (h('zeroed')) add('m','按校准零点实测冰环潮窗','我比过两次遮光，记下北侧能过船的九十秒。',['measured'])
     if (h('measured')) add('n','按实测窗口亲自领航穿过盲区','我盯着秒针，在阴影收拢前把船带出窄缝。',['crossed'],1)
     if (rim && h('calibrated') && !h('rimSignalVerified'))
-      add('o','与夏岚比对底噪，辨认冰环假引导','两次底噪完全重合，满格信号只是录音。夏岚让我到赤苔坞找她。',['rimSignalVerified'])
+      add('o','与夏岚比对底噪，辨认冰环假引导','两次底噪完全重合，满格信号只是录音。夏岚约我在赤苔坞碰面。',['rimSignalVerified'])
   }
   if (n===5) {
     if (job==='2' && h('swapped') && !h('fault'))
@@ -145,7 +145,9 @@ export function advanceBook(old:State,s:State,key:string) {
   if (gained('crossed') && has(old,'zeroed') && has(old,'measured')) mark('trained2')
 
   if (s.storyGrowth) {
-    const cargo = gained('delivered') || (has(old,'manifest') && gained('signed'))
+    const cargo = s.explicitContracts
+      ? has(old,'cargoExam') && (gained('delivered') || gained('signed'))
+      : gained('delivered') || (has(old,'manifest') && gained('signed'))
     if (!has(s,'settled') && (cargo || gained('restoredPump'))) {
       mark(cargo ? 'creditCargo' : 'creditRepair')
       mark('settled')

@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict'
 import {replay,step,code,rest,options,preview,depart,version} from '../src/journey.ts'
-const ordinary='81/0/0/1/0200024--/B-BBBC-BAcRf-hiCCB-'
+const legacy='81/0/0/1/0200024--/B-BBBC-BAcRf-hiCCB-'
+// EXL-02 no longer offers an unaccepted freight task in new games.
+const ordinary=legacy.replace('-hi','-i')
+assert.throws(()=>replay(version+'/'+legacy))
 const dry='18/0/0/2/0300024--/B-BBBC-dACBf-iABA-QmABA'
 const calibrated='1/0/0/1/F002024--/C-AA-cfBBC-iB-'
 const at=(c,v=version)=>replay(v+'/'+c)
-for(const v of ['0.3.7','0.3.8','0.3.9',version]){
-  const s=at(ordinary,v), n=step(s,'R')
+for(const v of ['0.3.7','0.3.8','0.3.9','0.3.16',version]){
+  const route=v===version?ordinary:legacy
+  const s=at(route,v), n=step(s,'R')
   assert.equal(s.id,'FRT-03')
-  assert.deepEqual([n.id,n.stamina,n.fuel],['RES-05',v===version?2:5,2])
-  assert.equal(code(n),v+'/'+ordinary+'R')
+  assert.deepEqual([n.id,n.stamina,n.fuel],['RES-05',v===version||v==='0.3.16'?2:5,2])
+  assert.equal(code(n),v+'/'+route+'R')
   assert.deepEqual(replay(code(n)),n)
-  assert.equal(rest(n)?.stamina,v===version?3:undefined)
+  assert.equal(rest(n)?.stamina,v===version||v==='0.3.16'?3:undefined)
 }
 const s=at(ordinary), n=step(s,'R')
 assert.equal(step(n,'B').fuel,4)

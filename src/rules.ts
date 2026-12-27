@@ -6,6 +6,7 @@ import {
   getSkills,
   learned,
   places,
+  shortcutFor,
   has,
   done,
   shipment,
@@ -165,6 +166,7 @@ export function apply(old: State, a: Action, key: string): State {
     a.flags?.forEach(flag)
     if (a.flags?.includes('heavy')) s.overload = 3
     if (a.remove) remove(...a.remove)
+    if (s.explicitContracts && id === 'CAR-05' && a.remove?.includes('heavy')) s.overload = 0
     if (a.flags?.includes('cutRes')) s.contacts = s.contacts.filter((x) => x !== 'res')
     if (a.flags?.includes('cutFrt')) s.contacts = s.contacts.filter((x) => x !== 'frt')
     if (
@@ -183,8 +185,9 @@ export function apply(old: State, a: Action, key: string): State {
       s.station = 9
       flag('gift')
     }
-    if (has(s, 'shortcut')) {
-      s.station = 8
+    const shortcut = shortcutFor(a)
+    if (shortcut) {
+      s.station = shortcut.destination
       s.count = 0
       remove('shortcut')
       flag('skipped')
